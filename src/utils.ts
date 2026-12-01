@@ -19,20 +19,16 @@ export function sortByDateDesc<T extends { data: { date: Date } }>(items: T[]): 
   return [...items].sort((a, b) => b.data.date.valueOf() - a.data.date.valueOf());
 }
 
-type Orderable = { data: { date: Date; pinned?: boolean; order?: number } };
+type Orderable = { data: { date: Date; pinned?: boolean } };
 
 /**
- * 列表顺序：置顶 → 权重（大的在前）→ 日期（新的在前）
- * 都没设的时候等价于按日期排，不会打乱现有文章。
+ * 列表顺序：置顶 → 日期（新的在最前）
+ * 除勾了「置顶」的文章外，一律按发布时间倒序，新文章永远排第一。
  */
 export function sortPosts<T extends Orderable>(items: T[]): T[] {
   return [...items].sort((a, b) => {
     const pin = Number(b.data.pinned ?? false) - Number(a.data.pinned ?? false);
     if (pin !== 0) return pin;
-
-    const weight = (b.data.order ?? 0) - (a.data.order ?? 0);
-    if (weight !== 0) return weight;
-
     return b.data.date.valueOf() - a.data.date.valueOf();
   });
 }

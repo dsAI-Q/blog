@@ -3,7 +3,6 @@ title: "本地开源模型全能部署工具，写小说、生图、跑视频，
 description: "想在自己电脑上跑AI大模型，是不是总被三件事劝退：电脑配置太低跑不动、模型下载慢到怀疑人生、软件操作复杂看不懂？"
 date: 2026-11-16
 tags: [公众号, 图像模型, 视频生成]
-order: 3
 draft: false
 source: "https://mp.weixin.qq.com/s/uJwhrR7tS7CtLQvMZ0Rejg"
 ---

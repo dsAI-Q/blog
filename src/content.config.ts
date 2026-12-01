@@ -13,8 +13,6 @@ const posts = defineCollection({
     draft: z.boolean().default(false),
     /** 勾上置顶：排在所有普通文章前面 */
     pinned: z.boolean().default(false),
-    /** 排序权重：数字越大越靠前，默认 0 */
-    order: z.number().default(0),
   }),
 });
 

@@ -27,7 +27,7 @@ import { SITE } from '../consts';
           <button type="button" data-act="refresh-posts">刷新列表</button>
         </div>
         <p class="ed-posts-msg" id="posts-msg" hidden></p>
-        <p class="ed-posts-hint muted">拖动调整顺序 · 点标题载入 · 🗑 删除</p>
+        <p class="ed-posts-hint muted">按发布时间倒序 · 点标题载入 · 🗑 删除</p>
         <ul class="ed-posts-list" id="posts-list"></ul>
       </div>
     </aside>
@@ -84,10 +84,6 @@ import { SITE } from '../consts';
       <label class="ed-wide">
         <span>摘要（列表页和搜索结果用）</span>
         <input id="f-desc" type="text" autocomplete="off" placeholder="一两句话，说清这篇讲什么" />
-      </label>
-      <label>
-        <span>排序权重（越大越靠前，默认 0）</span>
-        <input id="f-order" type="number" step="1" value="0" />
       </label>
       <label class="ed-check">
         <input id="f-pinned" type="checkbox" />
@@ -266,34 +262,18 @@ import { SITE } from '../consts';
   /* li 和按钮是 JS 动态生成的，必须用 :global 才能吃到样式 */
   .ed-posts-list :global(li) {
     display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
     gap: 0.35rem;
     padding: 0.32rem 0.35rem;
     border: 1px solid transparent;
     border-radius: 0.35rem;
     font-size: 0.82rem;
-    cursor: grab;
   }
 
   .ed-posts-list :global(li:hover) {
     background-color: var(--bg);
     border-color: var(--line);
-  }
-
-  .ed-posts-list :global(li.is-dragging) {
-    opacity: 0.45;
-  }
-
-  .ed-posts-list :global(li.is-over) {
-    border-color: var(--brand);
-    background-color: var(--code-bg);
-  }
-
-  .ed-posts-list :global(.ed-posts-handle) {
-    color: var(--ink-2);
-    user-select: none;
-    font-size: 0.75rem;
   }
 
   .ed-posts-list :global(.ed-posts-title-btn) {
@@ -541,7 +521,6 @@ import { SITE } from '../consts';
   const slugEl = $<HTMLInputElement>('#f-slug');
   const draftEl = $<HTMLInputElement>('#f-draft');
   const pinnedEl = $<HTMLInputElement>('#f-pinned');
-  const orderEl = $<HTMLInputElement>('#f-order');
   const imageInput = $<HTMLInputElement>('#file-image');
 
   /* ---------- 状态栏 ---------- */
@@ -640,7 +619,6 @@ import { SITE } from '../consts';
       `tags: [${tags.join(', ')}]`,
       `draft: ${draftEl.checked}`,
       `pinned: ${pinnedEl.checked}`,
-      `order: ${Number(orderEl.value) || 0}`,
       '---',
       '',
     ];
@@ -668,7 +646,6 @@ import { SITE } from '../consts';
         tags: read('tags').replace(/^\[|\]$/g, ''),
         draft: read('draft'),
         pinned: read('pinned'),
-        order: read('order'),
       },
     };
   }
@@ -1059,7 +1036,6 @@ import { SITE } from '../consts';
       tagsEl.value = fields.tags ?? '';
       draftEl.checked = fields.draft === 'true';
       pinnedEl.checked = fields.pinned === 'true';
-      orderEl.value = fields.order || '0';
       render();
       setStatus(`已读取 ${path}。改完点「发布到 GitHub」会覆盖它。`);
     } catch (error) {
@@ -1116,7 +1092,6 @@ import { SITE } from '../consts';
     slug: string;
     title: string;
     date: string;
-    order: number;
     pinned: boolean;
     raw: string;
   };
@@ -1140,19 +1115,17 @@ import { SITE } from '../consts';
 
   function needToken(): boolean {
     if (currentConfig().token) return true;
-    panelMsg('调整顺序和删除需要 GitHub token：展开页面底部「发布设置」填一次即可。', 'warn');
+    panelMsg('删除文章需要 GitHub token：展开页面底部「发布设置」填一次即可。', 'warn');
     return false;
   }
 
   let remotePosts: RemotePost[] = [];
-  let dragIndex = -1;
 
-  /** 和站内一致的排序：置顶 → 权重 → 日期 */
+  /** 和站内一致的排序：置顶 → 日期（新的在前） */
   function sortLikeSite(items: RemotePost[]): RemotePost[] {
     return [...items].sort((a, b) => {
       const pin = Number(b.pinned) - Number(a.pinned);
       if (pin !== 0) return pin;
-      if (b.order !== a.order) return b.order - a.order;
       return b.date.localeCompare(a.date);
     });
   }
@@ -1164,7 +1137,7 @@ import { SITE } from '../consts';
 
   async function fetchPostList() {
     const cfg = ghConfig();
-    panelMsg(cfg.token ? '' : '只读模式：不用 token 也能看列表，拖动排序和删除需要先填 token。');
+    panelMsg(cfg.token ? '' : '只读模式：不用 token 也能看列表，删除需要先填 token。');
     setStatus('正在读取文章列表……');
     try {
       const listRes = await fetch(
@@ -1191,7 +1164,6 @@ import { SITE } from '../consts';
             slug: file.name.replace(/\.md$/, ''),
             title: fields.title || file.name,
             date: fields.date || '',
-            order: Number(fields.order || 0),
             pinned: fields.pinned === 'true',
             raw,
           };
@@ -1215,11 +1187,6 @@ import { SITE } from '../consts';
     remotePosts.forEach((post, index) => {
       const li = document.createElement('li');
       li.dataset.index = String(index);
-      li.draggable = true;
-
-      const handle = document.createElement('span');
-      handle.className = 'ed-posts-handle';
-      handle.textContent = '⣿';
 
       const titleBtn = document.createElement('button');
       titleBtn.type = 'button';
@@ -1239,113 +1206,9 @@ import { SITE } from '../consts';
       del.addEventListener('click', () => void deletePost(post));
 
       if (post.pinned) titleBtn.prepend('📌 ');
-      li.append(handle, titleBtn, del);
+      li.append(titleBtn, del);
       listEl.append(li);
     });
-
-    bindDrag();
-  }
-
-  function bindDrag() {
-    for (const li of listEl.querySelectorAll<HTMLLIElement>('li')) {
-      li.addEventListener('dragstart', (event) => {
-        dragIndex = Number(li.dataset.index);
-        li.classList.add('is-dragging');
-        event.dataTransfer?.setData('text/plain', String(dragIndex));
-        if (event.dataTransfer) event.dataTransfer.effectAllowed = 'move';
-      });
-
-      li.addEventListener('dragend', () => {
-        li.classList.remove('is-dragging');
-        listEl.querySelectorAll('.is-over').forEach((el) => el.classList.remove('is-over'));
-      });
-
-      li.addEventListener('dragover', (event) => {
-        event.preventDefault();
-        li.classList.add('is-over');
-      });
-
-      li.addEventListener('dragleave', () => li.classList.remove('is-over'));
-
-      li.addEventListener('drop', (event) => {
-        event.preventDefault();
-        li.classList.remove('is-over');
-        const to = Number(li.dataset.index);
-        if (!Number.isNaN(to) && dragIndex >= 0 && to !== dragIndex) {
-          void reorderTo(dragIndex, to);
-        }
-        dragIndex = -1;
-      });
-    }
-  }
-
-  /** 拖动后写入递减权重，让列表顺序变成真实顺序 */
-  async function reorderTo(from: number, to: number) {
-    if (!needToken()) {
-      await fetchPostList();
-      return;
-    }
-
-    const next = [...remotePosts];
-    const [moved] = next.splice(from, 1);
-    next.splice(to, 0, moved);
-    remotePosts = next;
-    renderPostList();
-
-    const total = next.length;
-    const updates = next
-      .map((post, index) => ({ post, order: total - index }))
-      .filter(({ post, order }) => post.order !== order);
-
-    if (updates.length === 0) {
-      setStatus('顺序没有变化。');
-      return;
-    }
-
-    const cfg = ghConfig();
-    setStatus(`正在保存顺序（${updates.length} 篇）……`);
-    try {
-      for (const { post, order } of updates) {
-        const raw = setOrderInFrontmatter(post.raw, order);
-        const res = await fetch(contentApi(cfg, post.path), {
-          method: 'PUT',
-          headers: ghHeaders(cfg),
-          body: JSON.stringify({
-            message: `order: ${post.slug} -> ${order}`,
-            content: toBase64(raw),
-            sha: post.sha,
-            branch: cfg.branch,
-          }),
-        });
-        if (!res.ok) {
-          const detail = (await res.json().catch(() => ({}))) as { message?: string };
-          throw new Error(`${post.slug}: ${res.status} ${detail.message ?? ''}`);
-        }
-        const data = (await res.json()) as { content?: { sha: string } };
-        post.sha = data.content?.sha ?? post.sha;
-        post.raw = raw;
-        post.order = order;
-      }
-
-      remotePosts = sortLikeSite(remotePosts);
-      renderPostList();
-      setStatus(`顺序已保存（${updates.length} 篇），1 分钟左右线上生效。`);
-    } catch (error) {
-      setStatus(`保存顺序失败：${(error as Error).message}`, 'err');
-      await fetchPostList();
-    }
-  }
-
-  function setOrderInFrontmatter(raw: string, order: number): string {
-    const match = raw.match(/^---\r?\n([\s\S]*?)\r?\n---/);
-    if (!match) return raw;
-    let frontmatter = match[1];
-    if (/^order:.*$/m.test(frontmatter)) {
-      frontmatter = frontmatter.replace(/^order:.*$/m, `order: ${order}`);
-    } else {
-      frontmatter += `\norder: ${order}`;
-    }
-    return raw.replace(match[0], `---\n${frontmatter}\n---`);
   }
 
   async function deletePost(post: RemotePost) {
@@ -1413,7 +1276,6 @@ import { SITE } from '../consts';
             if (fields.tags) tagsEl.value = fields.tags;
             if (fields.draft) draftEl.checked = fields.draft === 'true';
             if (fields.pinned) pinnedEl.checked = fields.pinned === 'true';
-            if (fields.order) orderEl.value = fields.order;
             render();
             setStatus(fields.title ? `已导入《${fields.title}》。` : '已导入 Markdown。');
           } catch {
