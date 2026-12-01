@@ -1,0 +1,36 @@
+# 博客项目交接状态（大圣Ai自习室）
+
+> 本文件是给新会话看的：目标、产物、已确认参数、遗留项。本文最后更新：2026-11-30。
+
+## 站点
+- 线上：https://dashengai.pages.dev （Cloudflare Pages 项目 `dashengai`）
+- 仓库：GitHub `dsAI-Q/blog`，分支 `main`，git push 后 GitHub Actions 约 1 分钟自动部署
+- 本地项目：`C:\Users\ASUS\.dsh\bot\workspace\blog`
+- 版权信息：/edit/ 用 Basic 认证 `dashai` / `100200`（public/_worker.js）
+
+## 最近完成（均已上线）
+- 讨论区：`/discuss/` 发帖 + 文章底部留言 + 管理后台 `/edit/discuss/`，数据在 Cloudflare D1 `dashengai-discuss`（id 258d6eac-70e5-4104-b380-afca9e2222f3），不进仓库
+- 文章阅读量：D1 计数，同浏览器 24h 一次，文章页显示“xx 次阅读”
+- 访问统计：Cloudflare Web Analytics（脚本在 src/layouts/Base.astro，token 已配）
+- 首页深色化 + 全屏流体背景：`webgl-fluid`（MIT，vendored 在 src/scripts/webgl-fluid.mjs），深色变量在 public/dark-home.css（不参与 @layer）
+- 流体参数：SIM 128 / DYE 1024 / curl 30 / splatForce 4200 / SPLAT_RADIUS 0.16 / DENSITY_DISSIPATION 0.8 / COLOR_UPDATE_SPEED 10 / TRANSPARENT
+- 空闲漂烟：关掉库自带 AUTO，在 src/pages/index.astro 里用虚拟指针在底部（y≈0.95）缓慢来回，约 10 次/秒，连续出烟；真实鼠标移动后暂停 1.8 秒
+- 开关：右下角「关闭背景动效」，状态存 localStorage（key `dsh.fluid`）
+
+## 设计约定
+- 只有首页深色；文章页、提示词页、讨论区保持浅色
+- 中文排版不用 ch 限宽：正文 52em，标题区/报名卡片统一 66em
+- 提示词库 85 条，左右两栏：左 AI 视频、右 AI 图像，通用单列；标题取正文首句
+- 大文件不进 git（视频/整合包），图片每篇 ≤1 MB
+
+## 遗留/可选
+- 仓库仍公开；用户问过改私有，暂未决定（改私有后 /edit/ 读列表必须带 token）
+- 首页流体如觉得浓淡不合适，调 index.astro 里 drift 的角速度(0.9)、幅度(0.42)，以及库参数 DENSITY_DISSIPATION / SPLAT_RADIUS
+- 文章页若也想加流体，需要单独评估（会牺牲阅读对比度）
+
+## 常用命令
+```powershell
+cd C:\Users\ASUS\.dsh\bot\workspace\blog
+$env:ASTRO_TELEMETRY_DISABLED='1'; npm.cmd run build
+node scripts/cf.mjs GET "/accounts/11583947c8bc35da9207652cfdd6e454/pages/projects/dashengai/deployments?per_page=1"
+```
