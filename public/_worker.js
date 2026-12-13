@@ -279,6 +279,58 @@ async function getViews(env, url) {
   return json({ views: map });
 }
 
+/* ---------------- 全站累计访问量（/api/pv） ---------------- */
+
+const PV_DEDUPE_SEC = 1800; // 同一浏览器 30 分钟内只算一次
+
+function cnDay(nowMs = Date.now()) {
+  return new Date(nowMs + 8 * 3600_000).toISOString().slice(0, 10);
+}
+
+async function bumpSitePv(request, env) {
+  if (!env.DB) return json({ total: 0, today: 0 });
+  let vid = '';
+  try {
+    const payload = await request.json();
+    vid = clean(payload?.vid ?? '', 64).replace(/[^\w-]/g, '');
+  } catch {
+    vid = '';
+  }
+
+  const ua = (request.headers.get('user-agent') || '').toLowerCase();
+  const isBot = /bot|crawler|spider|slurp|bingpreview|headless|phantom/.test(ua);
+  const day = cnDay();
+  const now = nowSec();
+
+  if (!isBot) {
+    const key = vid.length >= 8 ? `v:${vid}` : await ipHash(request, env);
+    const seen = await env.DB.prepare('SELECT last FROM site_pv_seen WHERE vid = ?').bind(key).first();
+    if (!seen || now - seen.last >= PV_DEDUPE_SEC) {
+      await env.DB.batch([
+        env.DB.prepare('UPDATE site_pv SET total = total + 1, updated = ? WHERE id = 1').bind(now),
+        env.DB.prepare(
+          'INSERT INTO site_pv_daily (day, views) VALUES (?, 1) ON CONFLICT(day) DO UPDATE SET views = views + 1',
+        ).bind(day),
+        env.DB.prepare(
+          'INSERT INTO site_pv_seen (vid, last) VALUES (?, ?) ON CONFLICT(vid) DO UPDATE SET last = excluded.last',
+        ).bind(key, now),
+      ]);
+    }
+  }
+
+  const total = await env.DB.prepare('SELECT total FROM site_pv WHERE id = 1').first();
+  const today = await env.DB.prepare('SELECT views FROM site_pv_daily WHERE day = ?').bind(day).first();
+  return json({ total: total?.total ?? 0, today: today?.views ?? 0, day });
+}
+
+async function getSitePv(env) {
+  if (!env.DB) return json({ total: 0, today: 0 });
+  const day = cnDay();
+  const total = await env.DB.prepare('SELECT total FROM site_pv WHERE id = 1').first();
+  const today = await env.DB.prepare('SELECT views FROM site_pv_daily WHERE day = ?').bind(day).first();
+  return json({ total: total?.total ?? 0, today: today?.views ?? 0, day });
+}
+
 /* ---------------- 管理接口（/edit/api/discuss/*，已过 Basic 认证） ---------------- */
 
 async function adminList(env, url) {
@@ -361,6 +413,8 @@ async function handleApi(request, env, url, isEditApi) {
   if (path === '/api/discuss/comment' && method === 'POST') return submitEntry(request, env, 'comment');
   if (path === '/api/views' && method === 'POST') return bumpView(request, env);
   if (path === '/api/views' && method === 'GET') return getViews(env, url);
+  if (path === '/api/pv' && method === 'POST') return bumpSitePv(request, env);
+  if (path === '/api/pv' && method === 'GET') return getSitePv(env);
 
   return json({ error: '接口不存在' }, 404);
 }

@@ -109,5 +109,37 @@ const currentPath = Astro.url.pathname;
         </p>
       </div>
     </footer>
+
+    <!-- 全站累计访问量：每次打开页面记一次（同浏览器 30 分钟内刷新不重复），首页横幅右下角按 ×50 显示 -->
+    <script is:inline>
+      (() => {
+        if (location.pathname.startsWith('/edit')) return;
+        const el = document.querySelector('[data-pv-total]');
+        let vid = '';
+        try {
+          vid = localStorage.getItem('dsh.vid') || '';
+          if (!vid) {
+            vid = (crypto.randomUUID && crypto.randomUUID()) || String(Date.now()) + Math.random().toString(16).slice(2);
+            localStorage.setItem('dsh.vid', vid);
+          }
+        } catch {
+          vid = '';
+        }
+        const show = (total) => {
+          if (!el || typeof total !== 'number') return;
+          el.textContent = `累计访问 ${(total * 50).toLocaleString('zh-CN')}`;
+          el.hidden = false;
+        };
+        fetch('/api/pv', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ vid }),
+          keepalive: true,
+        })
+          .then((r) => (r.ok ? r.json() : null))
+          .then((data) => show(data && data.total))
+          .catch(() => {});
+      })();
+    </script>
   </body>
 </html>

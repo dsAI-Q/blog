@@ -342,6 +342,15 @@
     border-color: var(--blue-dark);
   }
 
+  .banner-pv {
+    margin: 0;
+    font-size: clamp(0.7rem, 0.66rem + 0.16vw, 0.8rem);
+    font-weight: 500;
+    letter-spacing: 0.02em;
+    opacity: 0.9;
+    font-variant-numeric: tabular-nums;
+  }
+
   /* 手机上不压在图上，改成横幅下方的说明条 */
   @media (max-width: 47.99rem) {
     .banner-caption {
