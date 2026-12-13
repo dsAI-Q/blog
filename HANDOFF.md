@@ -14,7 +14,8 @@
 ## 最近完成（均已上线）
 - 讨论区：`/discuss/` 发帖 + 文章底部留言 + 管理后台 `/edit/discuss/`，数据在 Cloudflare D1 `dashengai-discuss`（id 258d6eac-70e5-4104-b380-afca9e2222f3），不进仓库
 - 文章阅读量：D1 计数，同浏览器 24h 一次，文章页显示“xx 次阅读”
-- 访问统计：Cloudflare Web Analytics（脚本在 src/layouts/Base.astro，token 已配）
+- 全站累计访问量：D1 自建 PV（表 `site_pv` / `site_pv_daily` / `site_pv_seen`），接口 `POST|GET /api/pv`，同浏览器 30 分钟内只算一次，排除机器人；首页横幅右下角显示「累计访问 实际×50」，先用 localStorage 缓存值即时显示再刷新。2026-12-13 用历史文章阅读量（402）做了初始基数
+- 访问统计：Cloudflare Web Analytics 已弃用（insights 域名国内连不上，收不到数）
 - 首页深色化 + 全屏流体背景：`webgl-fluid`（MIT，vendored 在 src/scripts/webgl-fluid.mjs），深色变量在 public/dark-home.css（不参与 @layer）
 - 流体参数：SIM 128 / DYE 1024 / curl 30 / splatForce 4200 / SPLAT_RADIUS 0.16 / DENSITY_DISSIPATION 0.8 / COLOR_UPDATE_SPEED 10 / TRANSPARENT
 - 空闲漂烟：关掉库自带 AUTO，在 src/pages/index.astro 里用虚拟指针在底部（y≈0.95）缓慢来回，约 10 次/秒，连续出烟；真实鼠标移动后暂停 1.8 秒
