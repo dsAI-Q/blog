@@ -45,7 +45,13 @@ const currentPath = Astro.url.pathname;
     <meta name="theme-color" content="#fbfaf7" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#14161a" media="(prefers-color-scheme: dark)" />
     <slot name="head" />
-    <!-- Cloudflare Web Analytics：正式域名已在面板里选「启用自动注入」，由 Cloudflare 在边缘插入脚本，这里不再手写，避免重复计数 -->
+    <!-- Cloudflare Web Analytics：站点 dashengai.net（site_tag c60523ea…）。Pages+Worker 返回自定义响应，自动注入不生效，只能手写这段 -->
+    <script
+      is:inline
+      type="module"
+      src="https://static.cloudflareinsights.com/beacon.min.js"
+      data-cf-beacon='{"token": "a6c9ae82078d432090806c14689664ea"}'
+    ></script>
   </head>
 
   <body>
