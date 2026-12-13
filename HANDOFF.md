@@ -1,9 +1,12 @@
 # 博客项目交接状态（大圣Ai自习室）
 
-> 本文件是给新会话看的：目标、产物、已确认参数、遗留项。本文最后更新：2026-11-30。
+> 本文件是给新会话看的：目标、产物、已确认参数、遗留项。本文最后更新：2026-12-13。
 
 ## 站点
-- 线上：https://dashengai.pages.dev （Cloudflare Pages 项目 `dashengai`）
+- 正式域名：https://dashengai.net （阿里云注册，NS 已指向 Cloudflare，2026-12-13 绑定 Pages）
+- 旧地址：https://dashengai.pages.dev （Worker 里 301 到正式域名；API 不跳）
+- www.dashengai.net 也 301 到裸域名
+- Cloudflare zone id：`2ca4e7a11c53fbc3b4d4371a87a0add6`；NS：rajeev / ursula.ns.cloudflare.com
 - 仓库：GitHub `dsAI-Q/blog`，分支 `main`，git push 后 GitHub Actions 约 1 分钟自动部署
 - 本地项目：`C:\Users\ASUS\.dsh\bot\workspace\blog`
 - 版权信息：/edit/ 用 Basic 认证 `dashai` / `100200`（public/_worker.js）

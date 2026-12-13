@@ -1,5 +1,6 @@
 // 快速验收：拿线上页面确认 canonical / og:image / 关键页面都在
-const BASE = 'https://dashengai.pages.dev';
+// 默认测正式域名，想测 pages.dev 预览：$env:SITE_BASE='https://dashengai.pages.dev' node scripts/verify-live.mjs
+const BASE = process.env.SITE_BASE || 'https://dashengai.net';
 
 const pages = ['/', '/edit/', '/archive/', '/tags/', '/links/', '/posts/post-20261123-2028/', '/rss.xml', '/sitemap-0.xml'];
 

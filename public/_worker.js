@@ -373,6 +373,16 @@ export default {
       const isEditApi = url.pathname.startsWith('/edit/api/');
       const isApi = url.pathname.startsWith('/api/');
 
+      // 老 pages.dev 地址统一 301 到正式域名，保住老链接；API 不跳（POST 跟随跳转会丢 body）
+      if (url.hostname === 'dashengai.pages.dev' && !isApi && !isEditApi) {
+        return Response.redirect(`https://dashengai.net${url.pathname}${url.search}`, 301);
+      }
+
+      // www 也统一到裸域名，避免同一内容两个地址
+      if (url.hostname === 'www.dashengai.net' && !isApi && !isEditApi) {
+        return Response.redirect(`https://dashengai.net${url.pathname}${url.search}`, 301);
+      }
+
       if (isEdit) {
         const denied = guardEdit(request, env);
         if (denied) return denied;

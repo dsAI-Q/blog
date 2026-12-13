@@ -3,7 +3,7 @@ import sitemap from '@astrojs/sitemap';
 
 // TODO: 换自定义域名时改这一处（影响 canonical、sitemap、RSS 里的绝对地址）
 export default defineConfig({
-  site: 'https://dashengai.pages.dev',
+  site: 'https://dashengai.net',
   trailingSlash: 'always',
   integrations: [
     sitemap({
