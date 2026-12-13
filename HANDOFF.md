@@ -28,6 +28,7 @@
 
 ## 遗留/可选
 - 仓库仍公开；用户问过改私有，暂未决定（改私有后 /edit/ 读列表必须带 token）
+- Web Analytics 目前只登记了 `dashengai.pages.dev` 一个站点，新域名 `dashengai.net` 还没加，统计可能不记；要在 Cloudflare → Web Analytics → 添加站点，拿到新 token 后换掉 src/layouts/Base.astro 里的旧 token
 - 首页流体如觉得浓淡不合适，调 index.astro 里 drift 的角速度(0.9)、幅度(0.42)，以及库参数 DENSITY_DISSIPATION / SPLAT_RADIUS
 - 文章页若也想加流体，需要单独评估（会牺牲阅读对比度）
 
