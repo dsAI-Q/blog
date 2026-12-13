@@ -45,13 +45,7 @@ const currentPath = Astro.url.pathname;
     <meta name="theme-color" content="#fbfaf7" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#14161a" media="(prefers-color-scheme: dark)" />
     <slot name="head" />
-    <!-- Cloudflare Web Analytics：站点 dashengai.net（site_tag c60523ea…）。Pages+Worker 返回自定义响应，自动注入不生效，只能手写这段 -->
-    <script
-      is:inline
-      type="module"
-      src="https://static.cloudflareinsights.com/beacon.min.js"
-      data-cf-beacon='{"token": "a6c9ae82078d432090806c14689664ea"}'
-    ></script>
+    <!-- 访问统计改为自建（/api/pv + D1）：Cloudflare Web Analytics 的 insights 域名在国内连不上，已移除脚本，避免每次都发一个必失败的请求 -->
   </head>
 
   <body>
