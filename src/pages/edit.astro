@@ -138,6 +138,37 @@ import { SITE } from '../consts';
   </section>
 
   <input id="file-image" type="file" accept="image/*" multiple hidden />
+
+  <div class="agent-fab">
+    <button type="button" id="agent-btn" title="AI 助手：用一句话操作这个编辑页（只在你本机运行）">
+      🤖 AI 助手
+    </button>
+  </div>
+
+  <dialog id="agent-dialog" class="agent-dialog">
+    <form method="dialog" class="agent-form">
+      <h2>AI 助手设置</h2>
+      <p class="muted">
+        Key 只存在这台浏览器，不经服务器、不进仓库。助手会读这个页面并替你点按钮、填表单，建议先用「把摘要填成……」这类小任务试。
+      </p>
+      <label>
+        <span>模型服务</span>
+        <select id="agent-provider">
+          <option value="deepseek">DeepSeek</option>
+          <option value="dashscope">通义千问（DashScope）</option>
+          <option value="custom">自定义 OpenAI 兼容接口</option>
+        </select>
+      </label>
+      <label><span>模型名</span><input id="agent-model" type="text" autocomplete="off" /></label>
+      <label><span>接口地址</span><input id="agent-base" type="text" autocomplete="off" /></label>
+      <label><span>API Key</span><input id="agent-key" type="password" autocomplete="off" /></label>
+      <p class="agent-err" id="agent-err" hidden></p>
+      <div class="ed-group agent-actions">
+        <button type="button" id="agent-start" class="primary">启动助手</button>
+        <button type="button" id="agent-cancel">取消</button>
+      </div>
+    </form>
+  </dialog>
 </Base>
 
 <style>
@@ -500,6 +531,87 @@ import { SITE } from '../consts';
     font-size: 0.875rem;
     margin-block: 0.75rem;
     max-inline-size: 70ch;
+  }
+
+  /* ---------- AI 助手（只在本机加载，访客看不到也打不开） ---------- */
+  .agent-fab {
+    position: fixed;
+    inset-block-end: 1.1rem;
+    inset-inline-end: 1.1rem;
+    z-index: 40;
+  }
+
+  .agent-fab button {
+    font: inherit;
+    font-size: 0.85rem;
+    padding: 0.55rem 0.9rem;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background-color: var(--surface);
+    color: var(--ink-1);
+    cursor: pointer;
+    box-shadow: 0 6px 18px rgb(0 0 0 / 0.14);
+  }
+
+  .agent-fab button:hover {
+    border-color: var(--brand);
+  }
+
+  .agent-dialog {
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 1.1rem 1.2rem 1.2rem;
+    background-color: var(--surface);
+    color: var(--ink-1);
+    max-inline-size: min(30rem, 92vw);
+  }
+
+  .agent-dialog::backdrop {
+    background-color: rgb(0 0 0 / 0.45);
+  }
+
+  .agent-form {
+    display: grid;
+    gap: 0.6rem;
+  }
+
+  .agent-form h2 {
+    margin: 0;
+    font-size: 1rem;
+  }
+
+  .agent-form p {
+    margin: 0;
+    font-size: 0.8rem;
+    line-height: 1.6;
+  }
+
+  .agent-form label {
+    display: grid;
+    gap: 0.28rem;
+    font-size: 0.82rem;
+    color: var(--ink-2);
+  }
+
+  .agent-form input,
+  .agent-form select {
+    font: inherit;
+    font-size: 0.9rem;
+    color: var(--ink-1);
+    background-color: var(--bg);
+    border: 1px solid var(--line);
+    border-radius: 0.45rem;
+    padding: 0.42rem 0.55rem;
+    min-inline-size: 0;
+  }
+
+  .agent-actions {
+    margin-block-start: 0.3rem;
+    justify-content: flex-end;
+  }
+
+  .agent-err {
+    color: oklch(55% 0.18 25);
   }
 </style>
 
@@ -1362,6 +1474,111 @@ import { SITE } from '../consts';
 
     render();
   }
+
+  /* ---------- AI 助手：Page Agent（只在本机运行，Key 存 localStorage） ---------- */
+  type AgentCfg = { provider: string; model: string; baseURL: string; apiKey: string };
+  const AGENT_KEY = 'dsh.agent.cfg';
+  const AGENT_PRESETS: Record<string, { model: string; baseURL: string }> = {
+    deepseek: { model: 'deepseek-chat', baseURL: 'https://api.deepseek.com/v1' },
+    dashscope: { model: 'qwen3.8-flash', baseURL: 'https://dashscope.aliyuncs.com/compatible-mode/v1' },
+    custom: { model: '', baseURL: '' },
+  };
+
+  const agentBtn = $<HTMLButtonElement>('#agent-btn');
+  const agentDialog = $<HTMLDialogElement>('#agent-dialog');
+  const agentProvider = $<HTMLSelectElement>('#agent-provider');
+  const agentModel = $<HTMLInputElement>('#agent-model');
+  const agentBase = $<HTMLInputElement>('#agent-base');
+  const agentKeyEl = $<HTMLInputElement>('#agent-key');
+  const agentErr = $<HTMLElement>('#agent-err');
+  const agentStart = $<HTMLButtonElement>('#agent-start');
+  const agentCancel = $<HTMLButtonElement>('#agent-cancel');
+
+  let agentInstance: { panel: { show: () => void } } | null = null;
+
+  function readAgentCfg(): AgentCfg | null {
+    try {
+      const raw = localStorage.getItem(AGENT_KEY);
+      return raw ? (JSON.parse(raw) as AgentCfg) : null;
+    } catch {
+      return null;
+    }
+  }
+
+  function fillAgentForm(cfg: AgentCfg | null) {
+    const preset = AGENT_PRESETS[cfg?.provider ?? 'deepseek'] ?? AGENT_PRESETS.deepseek;
+    agentProvider.value = cfg?.provider ?? 'deepseek';
+    agentModel.value = cfg?.model || preset.model;
+    agentBase.value = cfg?.baseURL || preset.baseURL;
+    agentKeyEl.value = cfg?.apiKey ?? '';
+  }
+
+  function agentError(text: string) {
+    agentErr.textContent = text;
+    agentErr.hidden = false;
+  }
+
+  agentProvider.addEventListener('change', () => {
+    const preset = AGENT_PRESETS[agentProvider.value] ?? AGENT_PRESETS.custom;
+    agentModel.value = preset.model;
+    agentBase.value = preset.baseURL;
+  });
+
+  agentBtn.addEventListener('click', () => {
+    if (agentInstance) {
+      agentInstance.panel.show();
+      return;
+    }
+    agentErr.hidden = true;
+    fillAgentForm(readAgentCfg());
+    agentDialog.showModal();
+  });
+
+  agentCancel.addEventListener('click', () => agentDialog.close());
+
+  agentStart.addEventListener('click', async () => {
+    const cfg: AgentCfg = {
+      provider: agentProvider.value,
+      model: agentModel.value.trim(),
+      baseURL: agentBase.value.trim().replace(/\/+$/, ''),
+      apiKey: agentKeyEl.value.trim(),
+    };
+    if (!cfg.apiKey) return agentError('先填 API Key。');
+    if (!cfg.model) return agentError('先填模型名。');
+    if (!cfg.baseURL) return agentError('先填接口地址。');
+
+    localStorage.setItem(AGENT_KEY, JSON.stringify(cfg));
+    agentStart.disabled = true;
+    agentStart.textContent = '正在加载……';
+    try {
+      const { PageAgent } = await import('page-agent');
+      const agent = new PageAgent({
+        model: cfg.model,
+        baseURL: cfg.baseURL,
+        apiKey: cfg.apiKey,
+        language: 'zh-CN',
+        maxSteps: 30,
+        instructions: {
+          system: [
+            '你在「大圣Ai自习室」的编辑页 /edit/ 上，页面用中文。',
+            '字段：#f-title 标题、#f-desc 摘要、#f-date 日期(YYYY-MM-DD)、#f-tags 标签(逗号分隔)、#f-slug 文件名、#f-pinned 置顶、#f-draft 草稿、#md 正文 Markdown。',
+            '按钮：data-act="publish" 发布到 GitHub、data-act="save" 保存、data-act="load" 载入。',
+            '只按要求改内容；不要点删除、不要清空正文；改完汇报结果，不要自己点发布，除非用户明确说「发布」。',
+          ].join('\n'),
+        },
+      });
+      agentInstance = agent;
+      agent.panel.show();
+      agentDialog.close();
+      agentBtn.textContent = '🤖 AI 助手运行中';
+      setStatus('AI 助手已启动，在右下角面板里输入任务。', 'ok');
+    } catch (error) {
+      agentError(`加载失败：${(error as Error).message}`);
+    } finally {
+      agentStart.disabled = false;
+      agentStart.textContent = '启动助手';
+    }
+  });
 
   void init();
 </script>

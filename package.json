@@ -13,6 +13,8 @@
     "@astrojs/sitemap": "^3.7.6",
     "astro": "^7.4.13",
     "dompurify": "^3.5.0",
-    "marked": "^18.2.1"
+    "marked": "^18.2.1",
+    "page-agent": "^1.12.4",
+    "zod": "^4.6.7"
   }
 }
