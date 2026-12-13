@@ -129,7 +129,15 @@ const currentPath = Astro.url.pathname;
           if (!el || typeof total !== 'number') return;
           el.textContent = `累计访问 ${(total * 50).toLocaleString('zh-CN')}`;
           el.hidden = false;
+          try {
+            localStorage.setItem('dsh.pvTotal', String(total));
+          } catch {}
         };
+        // 先用上次缓存的值即时显示，避免等接口时是省略号
+        try {
+          const cached = Number(localStorage.getItem('dsh.pvTotal'));
+          if (cached > 0) show(cached);
+        } catch {}
         fetch('/api/pv', {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
