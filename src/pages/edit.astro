@@ -1256,23 +1256,39 @@ import { SITE } from '../consts';
         `${ghApi(cfg, '/contents/src/content/posts')}?ref=${encodeURIComponent(cfg.branch)}`,
         { headers: ghHeaders(cfg), cache: 'no-store' },
       );
-      if (!listRes.ok) throw new Error(`列出文件失败 ${listRes.status}`);
+      if (!listRes.ok) {
+        const hint =
+          listRes.status === 403
+            ? 'GitHub 限流（403）：未填 Token 每小时只有 60 次接口调用，填了 Token 就不受限；不想现在填就等一小时。'
+            : `列出文件失败 ${listRes.status}`;
+        throw new Error(hint);
+      }
 
       const files = (await listRes.json()) as { name: string; path: string; sha: string }[];
       const mdFiles = files.filter((file) => file.name.endsWith('.md'));
 
       const loaded = await Promise.all(
         mdFiles.map(async (file): Promise<RemotePost> => {
-          const res = await fetch(
-            `${contentApi(cfg, file.path)}?ref=${encodeURIComponent(cfg.branch)}`,
-            { headers: ghHeaders(cfg), cache: 'no-store' },
-          );
-          const data = (await res.json()) as { content?: string; sha?: string };
-          const raw = data.content ? b64decode(data.content) : '';
+          // 没填 Token 时从 raw.githubusercontent 读正文：不计入 API 限流，
+          // 一次刷新只消耗 1 次接口调用（列目录），不会拉两下就把 60 次用完。
+          const url = cfg.token
+            ? `${contentApi(cfg, file.path)}?ref=${encodeURIComponent(cfg.branch)}`
+            : `https://raw.githubusercontent.com/${cfg.owner}/${cfg.repo}/${encodeURIComponent(cfg.branch)}/${file.path}?t=${Date.now()}`;
+          const res = await fetch(url, { headers: ghHeaders(cfg), cache: 'no-store' });
+          if (!res.ok) throw new Error(`读取 ${file.name} 失败 ${res.status}`);
+          let raw = '';
+          let sha = file.sha;
+          if (cfg.token) {
+            const data = (await res.json()) as { content?: string; sha?: string };
+            raw = data.content ? b64decode(data.content) : '';
+            sha = data.sha ?? file.sha;
+          } else {
+            raw = await res.text();
+          }
           const { fields } = parseFrontmatter(raw);
           return {
             path: file.path,
-            sha: data.sha ?? file.sha,
+            sha,
             slug: file.name.replace(/\.md$/, ''),
             title: fields.title || file.name,
             date: fields.date || '',
