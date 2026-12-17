@@ -1,0 +1,501 @@
+---
+import Base from '../../layouts/Base.astro';
+---
+
+<Base wide title="提示词管理" description="提示词库后台">
+  <div class="page-column">
+    <section class="welcome">
+      <h1>提示词管理</h1>
+      <p class="lede">
+        手动维护 /prompts/ 的提示词：新增、编辑、删除，保存即生效（存 D1，不用等部署）。
+      </p>
+      <p>
+        <a href="/edit/">← 回到文章编辑器</a> · <a href="/edit/discuss/">讨论管理</a> ·
+        <a href="/prompts/" target="_blank" rel="noopener">打开提示词页 ↗</a>
+      </p>
+    </section>
+
+    <section class="panel">
+      <h2 class="panel-head">
+        列表
+        <span class="panel-note" data-count>加载中…</span>
+      </h2>
+
+      <div class="pm-toolbar">
+        <input id="pm-search" type="search" placeholder="搜标题 / 正文 / 来源…" autocomplete="off" />
+        <select id="pm-cat">
+          <option value="">全部分类</option>
+          <option value="视频">视频</option>
+          <option value="图像">图像</option>
+          <option value="通用">通用</option>
+        </select>
+        <select id="pm-kind">
+          <option value="">全部类型</option>
+          <option value="系统提示词">系统提示词</option>
+          <option value="提示词">提示词</option>
+        </select>
+        <select id="pm-model">
+          <option value="">全部模型</option>
+        </select>
+        <button type="button" id="pm-new" class="btn">新建</button>
+        <button type="button" id="pm-refresh" class="btn ghost">刷新</button>
+        <button type="button" id="pm-export" class="btn ghost">导出 JSON</button>
+        <button type="button" id="pm-import" class="btn ghost">导入 JSON</button>
+        <input id="pm-file" type="file" accept="application/json,.json" hidden />
+      </div>
+
+      <p id="pm-msg" class="pm-msg" hidden></p>
+      <ul id="pm-list" class="pm-list"><li class="muted">加载中…</li></ul>
+    </section>
+
+    <dialog id="pm-dialog" class="pm-dialog">
+      <form method="dialog" class="pm-form">
+        <h2 id="pm-dialog-title">编辑提示词</h2>
+        <input type="hidden" id="pm-id" />
+        <label><span>标题</span><input id="pm-title" type="text" autocomplete="off" required /></label>
+        <label><span>来源（工作流名 / 文件名，可空）</span><input id="pm-origin" type="text" autocomplete="off" /></label>
+        <div class="pm-row">
+          <label><span>分类</span>
+            <select id="pm-category">
+              <option value="视频">视频</option>
+              <option value="图像">图像</option>
+              <option value="通用">通用</option>
+            </select>
+          </label>
+          <label><span>模型</span>
+            <input id="pm-model-input" type="text" list="pm-models" autocomplete="off" placeholder="通用" />
+            <datalist id="pm-models">
+              <option value="通用"></option>
+              <option value="MiniMax H3"></option>
+              <option value="LTX 2"></option>
+              <option value="Wan 2.2"></option>
+              <option value="bernini"></option>
+              <option value="Viggle"></option>
+            </datalist>
+          </label>
+        </div>
+        <div class="pm-row">
+          <label><span>类型</span>
+            <select id="pm-kind-input">
+              <option value="提示词">提示词</option>
+              <option value="系统提示词">系统提示词</option>
+            </select>
+          </label>
+          <label><span>来源类型</span>
+            <select id="pm-source">
+              <option value="file">文档</option>
+              <option value="workflow">工作流</option>
+            </select>
+          </label>
+          <label><span>排序（小的靠前）</span><input id="pm-sort" type="number" step="1" value="0" /></label>
+        </div>
+        <label><span>正文</span><textarea id="pm-body" rows="14" spellcheck="false"></textarea></label>
+        <p id="pm-err" class="pm-err" hidden></p>
+        <div class="pm-actions">
+          <button type="button" id="pm-save" class="btn">保存</button>
+          <button type="button" id="pm-cancel" class="btn ghost">取消</button>
+        </div>
+      </form>
+    </dialog>
+  </div>
+</Base>
+
+<style>
+  .pm-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    align-items: center;
+    margin-block-end: 0.8rem;
+  }
+
+  .pm-toolbar input[type='search'] {
+    flex: 1 1 14rem;
+    min-inline-size: 10rem;
+  }
+
+  .pm-toolbar input,
+  .pm-toolbar select,
+  .pm-form input,
+  .pm-form select,
+  .pm-form textarea {
+    font: inherit;
+    font-size: 0.9rem;
+    color: var(--ink-1);
+    background-color: var(--bg);
+    border: 1px solid var(--line);
+    border-radius: 0.45rem;
+    padding: 0.4rem 0.55rem;
+    min-inline-size: 0;
+  }
+
+  .pm-msg {
+    font-size: 0.85rem;
+    margin-block: 0.4rem;
+  }
+
+  .pm-msg[data-kind='warn'] {
+    color: oklch(55% 0.14 60);
+  }
+
+  .pm-msg[data-kind='err'] {
+    color: oklch(55% 0.18 25);
+  }
+
+  .pm-list {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    display: grid;
+    gap: 0.35rem;
+  }
+
+  .pm-item {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0.6rem;
+    align-items: center;
+    padding: 0.5rem 0.6rem;
+    border: 1px solid var(--line);
+    border-radius: 0.5rem;
+  }
+
+  .pm-item-title {
+    font-size: 0.92rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .pm-item-meta {
+    font-size: 0.75rem;
+    color: var(--ink-2);
+    margin-block-start: 0.15rem;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+  }
+
+  .pm-item-actions {
+    display: flex;
+    gap: 0.35rem;
+  }
+
+  .pm-item-actions button {
+    font: inherit;
+    font-size: 0.78rem;
+    padding: 0.25rem 0.55rem;
+    border-radius: 0.35rem;
+    border: 1px solid var(--line);
+    background: var(--surface);
+    color: var(--ink-1);
+    cursor: pointer;
+  }
+
+  .pm-item-actions button:hover {
+    border-color: var(--brand);
+  }
+
+  .pm-dialog {
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 1.1rem 1.2rem 1.2rem;
+    background-color: var(--surface);
+    color: var(--ink-1);
+    inline-size: min(46rem, 94vw);
+  }
+
+  .pm-dialog::backdrop {
+    background-color: rgb(0 0 0 / 0.45);
+  }
+
+  .pm-form {
+    display: grid;
+    gap: 0.6rem;
+  }
+
+  .pm-form h2 {
+    margin: 0;
+    font-size: 1rem;
+  }
+
+  .pm-form label {
+    display: grid;
+    gap: 0.28rem;
+    font-size: 0.82rem;
+    color: var(--ink-2);
+  }
+
+  .pm-form textarea {
+    resize: vertical;
+    line-height: 1.55;
+    min-block-size: 14rem;
+  }
+
+  .pm-row {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.6rem;
+  }
+
+  .pm-err {
+    color: oklch(55% 0.18 25);
+    font-size: 0.85rem;
+    margin: 0;
+  }
+
+  .pm-actions {
+    display: flex;
+    gap: 0.5rem;
+    justify-content: flex-end;
+  }
+
+  @media (max-width: 40rem) {
+    .pm-row {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>
+
+<script>
+  type PromptRow = {
+    id: string;
+    title: string;
+    origin: string;
+    category: string;
+    model: string;
+    kind: string;
+    source: string;
+    len: number;
+    sort: number;
+    body: string;
+    updated_at?: number;
+  };
+
+  const $ = <T extends HTMLElement>(sel: string) => document.querySelector(sel) as T;
+  const listEl = $<HTMLElement>('#pm-list');
+  const countEl = $<HTMLElement>('[data-count]');
+  const msgEl = $<HTMLElement>('#pm-msg');
+  const searchEl = $<HTMLInputElement>('#pm-search');
+  const catEl = $<HTMLSelectElement>('#pm-cat');
+  const kindEl = $<HTMLSelectElement>('#pm-kind');
+  const modelEl = $<HTMLSelectElement>('#pm-model');
+
+  const dialog = $<HTMLDialogElement>('#pm-dialog');
+  const dialogTitle = $<HTMLElement>('#pm-dialog-title');
+  const fId = $<HTMLInputElement>('#pm-id');
+  const fTitle = $<HTMLInputElement>('#pm-title');
+  const fOrigin = $<HTMLInputElement>('#pm-origin');
+  const fCategory = $<HTMLSelectElement>('#pm-category');
+  const fModel = $<HTMLInputElement>('#pm-model-input');
+  const fKind = $<HTMLSelectElement>('#pm-kind-input');
+  const fSource = $<HTMLSelectElement>('#pm-source');
+  const fSort = $<HTMLInputElement>('#pm-sort');
+  const fBody = $<HTMLTextAreaElement>('#pm-body');
+  const errEl = $<HTMLElement>('#pm-err');
+
+  let rows: PromptRow[] = [];
+
+  function msg(text: string, kind: 'ok' | 'warn' | 'err' = 'ok') {
+    if (!text) {
+      msgEl.hidden = true;
+      return;
+    }
+    msgEl.hidden = false;
+    msgEl.dataset.kind = kind;
+    msgEl.textContent = text;
+  }
+
+  function esc(s: string) {
+    return s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] ?? c);
+  }
+
+  async function load() {
+    msg('正在加载……');
+    try {
+      const res = await fetch('/edit/api/prompts', { cache: 'no-store' });
+      if (!res.ok) throw new Error(`${res.status}`);
+      const data = (await res.json()) as { prompts?: PromptRow[] };
+      rows = data.prompts ?? [];
+      const models = [...new Set(rows.map((r) => r.model))].sort();
+      const cur = modelEl.value;
+      modelEl.innerHTML =
+        '<option value="">全部模型</option>' + models.map((m) => `<option value="${esc(m)}">${esc(m)}</option>`).join('');
+      if (models.includes(cur)) modelEl.value = cur;
+      render();
+      msg(`共 ${rows.length} 条。`);
+    } catch (error) {
+      msg(`加载失败：${(error as Error).message}`, 'err');
+    }
+  }
+
+  function render() {
+    const q = searchEl.value.trim().toLowerCase();
+    const filtered = rows.filter((r) => {
+      if (catEl.value && r.category !== catEl.value) return false;
+      if (kindEl.value && r.kind !== kindEl.value) return false;
+      if (modelEl.value && r.model !== modelEl.value) return false;
+      if (!q) return true;
+      return (
+        r.title.toLowerCase().includes(q) ||
+        (r.origin || '').toLowerCase().includes(q) ||
+        (r.body || '').toLowerCase().includes(q)
+      );
+    });
+
+    countEl.textContent = `${filtered.length} / ${rows.length} 条`;
+    if (filtered.length === 0) {
+      listEl.innerHTML = '<li class="muted">没有匹配的条目。</li>';
+      return;
+    }
+    listEl.innerHTML = filtered
+      .map(
+        (r) => `<li class="pm-item">
+          <div>
+            <div class="pm-item-title">${esc(r.title)}</div>
+            <div class="pm-item-meta">
+              <span>${esc(r.category)}</span><span>${esc(r.model)}</span><span>${esc(r.kind)}</span>
+              <span>${r.source === 'workflow' ? '工作流' : '文档'}</span><span>${r.len} 字</span>
+              ${r.origin ? `<span>${esc(r.origin)}</span>` : ''}<span>排序 ${r.sort}</span>
+            </div>
+          </div>
+          <div class="pm-item-actions">
+            <button type="button" data-edit="${esc(r.id)}">编辑</button>
+            <button type="button" data-del="${esc(r.id)}">删除</button>
+          </div>
+        </li>`,
+      )
+      .join('');
+  }
+
+  function openEditor(row: PromptRow | null) {
+    dialogTitle.textContent = row ? '编辑提示词' : '新建提示词';
+    fId.value = row?.id ?? '';
+    fTitle.value = row?.title ?? '';
+    fOrigin.value = row?.origin ?? '';
+    fCategory.value = row?.category ?? '通用';
+    fModel.value = row?.model ?? '通用';
+    fKind.value = row?.kind ?? '提示词';
+    fSource.value = row?.source ?? 'file';
+    fSort.value = String(row?.sort ?? rows.length);
+    fBody.value = row?.body ?? '';
+    errEl.hidden = true;
+    dialog.showModal();
+    if (!row) fTitle.focus();
+  }
+
+  async function save() {
+    const title = fTitle.value.trim();
+    if (!title) {
+      errEl.textContent = '标题不能为空';
+      errEl.hidden = false;
+      return;
+    }
+    const payload = {
+      id: fId.value || undefined,
+      title,
+      origin: fOrigin.value.trim(),
+      category: fCategory.value,
+      model: fModel.value.trim() || '通用',
+      kind: fKind.value,
+      source: fSource.value,
+      sort: Number(fSort.value) || 0,
+      body: fBody.value,
+    };
+    msg('正在保存……');
+    try {
+      const res = await fetch('/edit/api/prompts', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const data = (await res.json()) as { ok?: boolean; error?: string };
+      if (!res.ok || !data.ok) throw new Error(data.error || `保存失败 ${res.status}`);
+      dialog.close();
+      await load();
+      msg('已保存，/prompts/ 刷新即生效。');
+    } catch (error) {
+      errEl.textContent = (error as Error).message;
+      errEl.hidden = false;
+    }
+  }
+
+  async function remove(id: string) {
+    const row = rows.find((r) => r.id === id);
+    if (!row) return;
+    if (!window.confirm(`删除「${row.title}」？无法撤销。`)) return;
+    try {
+      const res = await fetch(`/edit/api/prompts?id=${encodeURIComponent(id)}`, { method: 'DELETE' });
+      if (!res.ok) throw new Error(`删除失败 ${res.status}`);
+      await load();
+      msg('已删除。');
+    } catch (error) {
+      msg((error as Error).message, 'err');
+    }
+  }
+
+  async function exportJson() {
+    const res = await fetch('/edit/api/prompts', { cache: 'no-store' });
+    const data = await res.json();
+    const blob = new Blob([JSON.stringify(data.prompts ?? [], null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `prompts-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+    msg('已导出 JSON 备份。');
+  }
+
+  async function importJson(file: File) {
+    try {
+      const text = await file.text();
+      const parsed = JSON.parse(text);
+      const list = Array.isArray(parsed) ? parsed : parsed?.prompts;
+      if (!Array.isArray(list) || list.length === 0) throw new Error('文件里没有 prompts 数组');
+      msg(`正在导入 ${list.length} 条……`);
+      const res = await fetch('/edit/api/prompts/import', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ prompts: list }),
+      });
+      const data = (await res.json()) as { ok?: boolean; imported?: number; error?: string };
+      if (!res.ok || !data.ok) throw new Error(data.error || `导入失败 ${res.status}`);
+      await load();
+      msg(`已导入 ${data.imported} 条（同 id 的会覆盖）。`);
+    } catch (error) {
+      msg(`导入失败：${(error as Error).message}`, 'err');
+    }
+  }
+
+  listEl.addEventListener('click', (event) => {
+    const target = event.target as HTMLElement;
+    const editBtn = target.closest<HTMLButtonElement>('[data-edit]');
+    if (editBtn) {
+      const row = rows.find((r) => r.id === editBtn.dataset.edit);
+      if (row) openEditor(row);
+      return;
+    }
+    const delBtn = target.closest<HTMLButtonElement>('[data-del]');
+    if (delBtn?.dataset.del) void remove(delBtn.dataset.del);
+  });
+
+  searchEl.addEventListener('input', render);
+  catEl.addEventListener('change', render);
+  kindEl.addEventListener('change', render);
+  modelEl.addEventListener('change', render);
+
+  $<HTMLButtonElement>('#pm-new').addEventListener('click', () => openEditor(null));
+  $<HTMLButtonElement>('#pm-refresh').addEventListener('click', () => void load());
+  $<HTMLButtonElement>('#pm-export').addEventListener('click', () => void exportJson());
+  $<HTMLButtonElement>('#pm-import').addEventListener('click', () => $<HTMLInputElement>('#pm-file').click());
+  $<HTMLInputElement>('#pm-file').addEventListener('change', (event) => {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    if (file) void importJson(file);
+    input.value = '';
+  });
+  $<HTMLButtonElement>('#pm-save').addEventListener('click', () => void save());
+  $<HTMLButtonElement>('#pm-cancel').addEventListener('click', () => dialog.close());
+
+  void load();
+</script>

@@ -5,16 +5,11 @@ import SidePanel from '../components/SidePanel.astro';
 import { SITE } from '../consts';
 import { GROUPS, INTRO } from '../data/links';
 import { ADS } from '../data/ads';
-import { PROMPTS } from '../data/prompts';
 import { getCollection } from 'astro:content';
 import { sortPosts } from '../utils';
 
 const posts = sortPosts(await getCollection('posts', ({ data }) => !data.draft));
 const latest = posts.slice(0, 8);
-
-const promptCount = PROMPTS.length;
-const imagePrompts = PROMPTS.filter((prompt) => prompt.category === '图像').length;
-const videoPrompts = PROMPTS.filter((prompt) => prompt.category === '视频').length;
 ---
 
 <Base wide dark>
@@ -71,8 +66,8 @@ const videoPrompts = PROMPTS.filter((prompt) => prompt.category === '视频').le
         <div class="promo-text">
           <h2>ComfyUI 提示词库</h2>
           <p>
-            共 {promptCount} 条提示词生成器：图像 {imagePrompts} 条、视频 {videoPrompts} 条，
-            覆盖 MiniMax H3、LTX 2、Wan 2.2、Viggle 等。点开看全文，一键复制。
+            共 <span data-prompt-total>…</span> 条提示词生成器：图像 <span data-prompt-image>…</span> 条、视频
+            <span data-prompt-video>…</span> 条，覆盖 MiniMax H3、LTX 2、Wan 2.2、Viggle 等。点开看全文，一键复制。
           </p>
         </div>
         <a class="btn" href="/prompts/">进入提示词库 →</a>
@@ -136,6 +131,23 @@ const videoPrompts = PROMPTS.filter((prompt) => prompt.category === '视频').le
     关闭背景动效
   </button>
 </Base>
+
+<script>
+  // 提示词数量实时取自 D1（后台 /edit/prompts/ 改完不用重新构建）
+  fetch('/api/prompts?stats=1')
+    .then((r) => (r.ok ? r.json() : null))
+    .then((stats: { total?: number; image?: number; video?: number } | null) => {
+      if (!stats) return;
+      const set = (sel: string, value: number | undefined) => {
+        const el = document.querySelector(sel);
+        if (el && typeof value === 'number') el.textContent = String(value);
+      };
+      set('[data-prompt-total]', stats.total);
+      set('[data-prompt-image]', stats.image);
+      set('[data-prompt-video]', stats.video);
+    })
+    .catch(() => {});
+</script>
 
 <script>
   {

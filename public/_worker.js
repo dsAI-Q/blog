@@ -394,6 +394,175 @@ async function adminWords(request, env) {
   return json({ ok: true });
 }
 
+/* ---------------- 提示词库（D1） ---------------- */
+
+const PROMPT_CATS = ['视频', '图像', '通用'];
+const PROMPT_KINDS = ['系统提示词', '提示词'];
+const PROMPT_SOURCES = ['file', 'workflow'];
+const PROMPT_META_COLS = 'id, title, origin, category, model, kind, len, source, sort';
+
+function promptMeta(row) {
+  return {
+    id: row.id,
+    title: row.title,
+    origin: row.origin || '',
+    category: row.category,
+    model: row.model,
+    kind: row.kind,
+    len: row.len || 0,
+    source: row.source === 'workflow' ? 'workflow' : 'file',
+  };
+}
+
+function normalizePrompt(p, fallbackSort = 0) {
+  const body = typeof p?.body === 'string' ? clean(p.body, 300000) : '';
+  const title = clean(p?.title ?? '', 200).replace(/\s+/g, ' ').trim();
+  const id = clean(p?.id ?? '', 64).replace(/[^\w-]/g, '');
+  return {
+    id: id || 'p-' + crypto.randomUUID().replace(/-/g, '').slice(0, 8),
+    title,
+    origin: clean(p?.origin ?? '', 200).replace(/\s+/g, ' ').trim(),
+    category: PROMPT_CATS.includes(p?.category) ? p.category : '通用',
+    model: clean(p?.model ?? '', 40).trim() || '通用',
+    kind: PROMPT_KINDS.includes(p?.kind) ? p.kind : '提示词',
+    source: PROMPT_SOURCES.includes(p?.source) ? p.source : 'file',
+    sort: Number.isFinite(Number(p?.sort)) ? Math.trunc(Number(p.sort)) : fallbackSort,
+    body,
+    len: body.length,
+  };
+}
+
+async function listPrompts(env, url) {
+  if (!env.DB) return json({ prompts: [] });
+  if (url.searchParams.get('stats') === '1') {
+    const { results } = await env.DB.prepare('SELECT category, COUNT(*) AS n FROM prompts GROUP BY category').all();
+    const stats = { total: 0, image: 0, video: 0, universal: 0 };
+    for (const row of results ?? []) {
+      stats.total += row.n;
+      if (row.category === '图像') stats.image = row.n;
+      else if (row.category === '视频') stats.video = row.n;
+      else stats.universal += row.n;
+    }
+    return json(stats);
+  }
+  const full = url.searchParams.get('full') === '1';
+  const { results } = await env.DB.prepare(
+    `SELECT ${PROMPT_META_COLS}${full ? ', body' : ''} FROM prompts ORDER BY sort ASC, id ASC`,
+  ).all();
+  return json({
+    prompts: (results ?? []).map((row) => {
+      const meta = promptMeta(row);
+      if (full) meta.body = row.body || '';
+      return meta;
+    }),
+  });
+}
+
+async function adminPromptsList(env) {
+  if (!env.DB) return json({ prompts: [] });
+  const { results } = await env.DB.prepare(
+    `SELECT ${PROMPT_META_COLS}, body, updated_at FROM prompts ORDER BY sort ASC, id ASC`,
+  ).all();
+  return json({ prompts: results ?? [] });
+}
+
+async function adminPromptSave(request, env) {
+  if (!env.DB) return json({ error: '数据库未绑定' }, 503);
+  let p;
+  try {
+    p = await request.json();
+  } catch {
+    return json({ error: '请求格式不对' }, 400);
+  }
+  const item = normalizePrompt(p);
+  if (!item.title) return json({ error: '标题不能为空' }, 400);
+  const now = nowSec();
+  await env.DB.prepare(
+    `INSERT INTO prompts (id, title, origin, category, model, kind, source, len, sort, body, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+     ON CONFLICT(id) DO UPDATE SET
+       title = excluded.title, origin = excluded.origin, category = excluded.category,
+       model = excluded.model, kind = excluded.kind, source = excluded.source,
+       len = excluded.len, sort = excluded.sort, body = excluded.body, updated_at = excluded.updated_at`,
+  )
+    .bind(
+      item.id,
+      item.title,
+      item.origin,
+      item.category,
+      item.model,
+      item.kind,
+      item.source,
+      item.len,
+      item.sort,
+      item.body,
+      now,
+      now,
+    )
+    .run();
+  const row = await env.DB.prepare(
+    `SELECT ${PROMPT_META_COLS}, body, updated_at FROM prompts WHERE id = ?`,
+  )
+    .bind(item.id)
+    .first();
+  return json({ ok: true, prompt: row });
+}
+
+async function adminPromptDelete(env, url) {
+  if (!env.DB) return json({ error: '数据库未绑定' }, 503);
+  const id = clean(url.searchParams.get('id') ?? '', 64).replace(/[^\w-]/g, '');
+  if (!id) return json({ error: '缺少 id' }, 400);
+  await env.DB.prepare('DELETE FROM prompts WHERE id = ?').bind(id).run();
+  return json({ ok: true });
+}
+
+async function adminPromptsImport(request, env) {
+  if (!env.DB) return json({ error: '数据库未绑定' }, 503);
+  let payload;
+  try {
+    payload = await request.json();
+  } catch {
+    return json({ error: '请求格式不对' }, 400);
+  }
+  const list = Array.isArray(payload) ? payload : payload?.prompts;
+  if (!Array.isArray(list) || list.length === 0) return json({ error: '需要 {prompts:[...]}' }, 400);
+  if (list.length > 2000) return json({ error: '一次最多导入 2000 条' }, 400);
+
+  const items = list.map((p, i) => normalizePrompt(p, i));
+  const invalid = items.find((p) => !p.title);
+  if (invalid) return json({ error: '有条目缺少标题' }, 400);
+
+  const stmt = `INSERT INTO prompts (id, title, origin, category, model, kind, source, len, sort, body, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+     ON CONFLICT(id) DO UPDATE SET
+       title = excluded.title, origin = excluded.origin, category = excluded.category,
+       model = excluded.model, kind = excluded.kind, source = excluded.source,
+       len = excluded.len, sort = excluded.sort, body = excluded.body, updated_at = excluded.updated_at`;
+  const now = nowSec();
+  for (let start = 0; start < items.length; start += 40) {
+    const chunk = items.slice(start, start + 40);
+    await env.DB.batch(
+      chunk.map((item) =>
+        env.DB.prepare(stmt).bind(
+          item.id,
+          item.title,
+          item.origin,
+          item.category,
+          item.model,
+          item.kind,
+          item.source,
+          item.len,
+          item.sort,
+          item.body,
+          now,
+          now,
+        ),
+      ),
+    );
+  }
+  return json({ ok: true, imported: items.length });
+}
+
 async function handleApi(request, env, url, isEditApi) {
   const path = url.pathname;
   const method = request.method;
@@ -402,9 +571,14 @@ async function handleApi(request, env, url, isEditApi) {
     if (path === '/edit/api/discuss/list' && method === 'GET') return adminList(env, url);
     if (path === '/edit/api/discuss/moderate' && method === 'POST') return adminModerate(request, env);
     if (path === '/edit/api/discuss/words') return adminWords(request, env);
+    if (path === '/edit/api/prompts' && method === 'GET') return adminPromptsList(env);
+    if (path === '/edit/api/prompts' && method === 'POST') return adminPromptSave(request, env);
+    if (path === '/edit/api/prompts' && method === 'DELETE') return adminPromptDelete(env, url);
+    if (path === '/edit/api/prompts/import' && method === 'POST') return adminPromptsImport(request, env);
     return json({ error: '接口不存在' }, 404);
   }
 
+  if (path === '/api/prompts' && method === 'GET') return listPrompts(env, url);
   if (path === '/api/discuss/threads' && method === 'GET') return listThreads(env, url);
   if (path === '/api/discuss/thread' && method === 'GET') return getThread(env, url);
   if (path === '/api/discuss/comments' && method === 'GET') return listComments(env, url);

@@ -1,83 +1,43 @@
 ---
 import Base from '../layouts/Base.astro';
-import PromptList from '../components/PromptList.astro';
-import { PROMPTS } from '../data/prompts';
-
-const CATEGORIES = ['视频', '图像', '通用'] as const;
-
-const count = (category: (typeof CATEGORIES)[number]) => PROMPTS.filter((prompt) => prompt.category === category).length;
-const of = (category: (typeof CATEGORIES)[number]) => PROMPTS.filter((prompt) => prompt.category === category);
-const hasAny = (category: (typeof CATEGORIES)[number]) => count(category) > 0;
-
-const video = of('视频');
-const image = of('图像');
-const universal = of('通用');
-
-const models = [...new Set(PROMPTS.map((prompt) => prompt.model))].map((model) => ({
-  model,
-  count: PROMPTS.filter((prompt) => prompt.model === model).length,
-}));
-
-const workflowCount = PROMPTS.filter((prompt) => prompt.source === 'workflow').length;
 ---
 
 <Base
   wide
   title="ComfyUI 提示词"
-  description={`${PROMPTS.length} 条 ComfyUI 提示词：图像与视频的模型、系统提示词，点开看全文、一键复制。`}
+  description="ComfyUI 提示词库：图像与视频的模型、系统提示词，点开看全文、一键复制。"
 >
   <div class="page-column">
     <section class="welcome">
       <h1>ComfyUI 提示词</h1>
-      <p class="lede">
-        共 {PROMPTS.length} 条，其中 {workflowCount} 条直接取自实际在用的 ComfyUI 工作流节点。
-        点开看全文，一键复制。
-      </p>
+      <p class="lede" id="prompt-lede">正在加载提示词…</p>
 
-      <nav class="prompt-filters" aria-label="分类筛选">
-        <a href="#all">全部 {PROMPTS.length}</a>
-        {CATEGORIES.filter(hasAny).map((category) => (
-          <a href={`#${category}`}>
-            {category} {count(category)}
-          </a>
-        ))}
-        {
-          models.map((item) => (
-            <a class="prompt-filter-model" href="#all" data-model={item.model}>
-              {item.model} {item.count}
-            </a>
-          ))
-        }
-      </nav>
+      <nav class="prompt-filters" aria-label="分类筛选" id="prompt-filters"></nav>
     </section>
 
     <div id="all">
       <div class="prompt-columns">
         <section id="视频" class="prompt-column">
           <h2 class="prompt-column-title">
-            AI 视频提示词库 <span class="prompt-column-count">{video.length} 条</span>
+            AI 视频提示词库 <span class="prompt-column-count" data-count="视频"></span>
           </h2>
-          <PromptList items={video} />
+          <div data-list="视频"><p class="muted">正在加载…</p></div>
         </section>
 
         <section id="图像" class="prompt-column">
           <h2 class="prompt-column-title">
-            AI 图像提示词库 <span class="prompt-column-count">{image.length} 条</span>
+            AI 图像提示词库 <span class="prompt-column-count" data-count="图像"></span>
           </h2>
-          <PromptList items={image} />
+          <div data-list="图像"><p class="muted">正在加载…</p></div>
         </section>
       </div>
 
-      {
-        universal.length > 0 && (
-          <section id="通用" class="prompt-column prompt-column-wide">
-            <h2 class="prompt-column-title">
-              AI 通用提示词库 <span class="prompt-column-count">{universal.length} 条</span>
-            </h2>
-            <PromptList items={universal} />
-          </section>
-        )
-      }
+      <section id="通用" class="prompt-column prompt-column-wide" hidden>
+        <h2 class="prompt-column-title">
+          AI 通用提示词库 <span class="prompt-column-count" data-count="通用"></span>
+        </h2>
+        <div data-list="通用"></div>
+      </section>
     </div>
 
     <p class="prompt-foot muted">
@@ -87,21 +47,116 @@ const workflowCount = PROMPTS.filter((prompt) => prompt.source === 'workflow').l
 </Base>
 
 <script>
-  // 正文懒加载：首次展开任意条目时，抓一次 prompts-data.json 并缓存
-  let dataPromise: Promise<Record<string, string>> | null = null;
+  // 数据在 D1（/api/prompts），后台 /edit/prompts/ 改完刷新即生效，不用重新构建
+  type PromptMeta = {
+    id: string;
+    title: string;
+    origin: string;
+    category: string;
+    model: string;
+    kind: string;
+    len: number;
+    source: string;
+  };
 
-  function loadData() {
-    dataPromise ??= fetch('/prompts-data.json', { cache: 'force-cache' })
-      .then((response) => response.json())
+  const esc = (s: string) =>
+    s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] ?? c));
+
+  let fullPromise: Promise<Record<string, string>> | null = null;
+
+  function loadAll() {
+    fullPromise ??= fetch('/api/prompts?full=1')
+      .then((r) => (r.ok ? r.json() : { prompts: [] }))
+      .then((data: { prompts?: (PromptMeta & { body?: string })[] }) => {
+        const map: Record<string, string> = {};
+        for (const p of data.prompts ?? []) map[p.id] = p.body ?? '';
+        return map;
+      })
       .catch(() => ({}));
-    return dataPromise;
+    return fullPromise;
   }
+
+  function itemHtml(p: PromptMeta) {
+    return (
+      `<li><details class="prompt" data-id="${esc(p.id)}">` +
+      `<summary><span class="prompt-head"><span class="prompt-title">${esc(p.title)}</span>` +
+      (p.origin ? `<span class="prompt-origin">${esc(p.origin)}</span>` : '') +
+      `</span><span class="prompt-tags"><span class="tag">${esc(p.model)}</span>` +
+      `<span class="tag">${p.source === 'workflow' ? '工作流' : '文档'}</span>` +
+      `<span class="prompt-len">${p.len} 字</span></span></summary>` +
+      `<div class="prompt-body"><pre data-loaded="0">展开后自动载入…</pre>` +
+      `<button type="button" class="prompt-copy" data-copy>复制全文</button></div>` +
+      `</details></li>`
+    );
+  }
+
+  function listHtml(items: PromptMeta[]) {
+    return ['系统提示词', '提示词']
+      .map((kind) => {
+        const list = items.filter((p) => p.kind === kind);
+        if (list.length === 0) return '';
+        return (
+          `<h3 class="prompt-kind">${kind} · ${list.length}</h3>` +
+          `<ul class="prompt-list">${list.map(itemHtml).join('')}</ul>`
+        );
+      })
+      .join('');
+  }
+
+  async function render() {
+    let items: PromptMeta[] = [];
+    try {
+      const res = await fetch('/api/prompts', { cache: 'no-store' });
+      if (res.ok) items = ((await res.json()) as { prompts?: PromptMeta[] }).prompts ?? [];
+    } catch {
+      items = [];
+    }
+
+    const counts: Record<string, number> = { 视频: 0, 图像: 0, 通用: 0 };
+    for (const p of items) counts[p.category] = (counts[p.category] ?? 0) + 1;
+    const workflow = items.filter((p) => p.source === 'workflow').length;
+
+    const lede = document.querySelector('#prompt-lede');
+    if (lede) {
+      lede.textContent = `共 ${items.length} 条，其中 ${workflow} 条直接取自实际在用的 ComfyUI 工作流节点。点开看全文，一键复制。`;
+    }
+
+    const filters = document.querySelector('#prompt-filters');
+    if (filters) {
+      const models = [...new Set(items.map((p) => p.model))].map((m) => ({
+        m,
+        n: items.filter((p) => p.model === m).length,
+      }));
+      filters.innerHTML =
+        `<a href="#all">全部 ${items.length}</a>` +
+        ['视频', '图像', '通用']
+          .filter((c) => counts[c] > 0)
+          .map((c) => `<a href="#${c}">${c} ${counts[c]}</a>`)
+          .join('') +
+        models
+          .map((x) => `<a class="prompt-filter-model" href="#all" data-model="${esc(x.m)}">${esc(x.m)} ${x.n}</a>`)
+          .join('');
+    }
+
+    for (const cat of ['视频', '图像', '通用']) {
+      const wrap = document.querySelector(`[data-list="${cat}"]`);
+      if (wrap) wrap.innerHTML = listHtml(items.filter((p) => p.category === cat));
+      const badge = document.querySelector(`[data-count="${cat}"]`);
+      if (badge) badge.textContent = `${counts[cat]} 条`;
+    }
+    const universalSection = document.querySelector('#通用');
+    if (universalSection) {
+      if (counts['通用'] > 0) universalSection.removeAttribute('hidden');
+      else universalSection.setAttribute('hidden', '');
+    }
+  }
+  void render();
 
   async function fill(details: HTMLDetailsElement) {
     const pre = details.querySelector('pre');
     if (!pre || pre.dataset.loaded === '1') return;
 
-    const data = await loadData();
+    const data = await loadAll();
     const text = data[details.dataset.id ?? ''] ?? '（这条正文没找到，可能已更新）';
     pre.textContent = text;
     pre.dataset.loaded = '1';
