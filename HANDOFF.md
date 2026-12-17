@@ -25,6 +25,7 @@
 - 只有首页深色；文章页、提示词页、讨论区保持浅色
 - 中文排版不用 ch 限宽：正文 52em，标题区/报名卡片统一 66em
 - 提示词库 85 条，左右两栏：左 AI 视频、右 AI 图像，通用单列；标题取正文首句
+- 提示词数据 2026-12-17 起存 D1 表 `prompts`（id/title/origin/category/model/kind/source/len/sort/body），后台 `/edit/prompts/`（同 /edit/ Basic 登录）可增删改、搜索、导出/导入 JSON；/prompts/ 与首页数量都走 `/api/prompts`（`?stats=1`、`?full=1`），改完刷新即生效，不用重新构建。旧的 src/data/prompts.ts 与 public/prompts-data.json 已删
 - 大文件不进 git（视频/整合包），图片每篇 ≤1 MB
 
 ## 遗留/可选
