@@ -90,6 +90,17 @@ import Base from '../../layouts/Base.astro';
           <label><span>排序（小的靠前）</span><input id="pm-sort" type="number" step="1" value="0" /></label>
         </div>
         <label><span>正文</span><textarea id="pm-body" rows="14" spellcheck="false"></textarea></label>
+        <div class="pm-cover">
+          <label><span>封面（示例图片 / 视频，可填站内路径或外链）</span>
+            <input id="pm-cover" type="text" autocomplete="off" placeholder="/uploads/prompts/xxx.jpg 或 https://…" />
+          </label>
+          <div class="pm-cover-actions">
+            <button type="button" id="pm-cover-upload" class="btn ghost">上传图片/视频</button>
+            <button type="button" id="pm-cover-clear" class="btn ghost">清除封面</button>
+            <input id="pm-cover-file" type="file" accept="image/*,video/*" hidden />
+          </div>
+          <div class="pm-cover-preview" id="pm-cover-preview"></div>
+        </div>
         <p id="pm-err" class="pm-err" hidden></p>
         <div class="pm-actions">
           <button type="button" id="pm-save" class="btn">保存</button>
@@ -250,6 +261,52 @@ import Base from '../../layouts/Base.astro';
     justify-content: flex-end;
   }
 
+  .pm-cover {
+    display: grid;
+    gap: 0.4rem;
+  }
+
+  .pm-cover-actions {
+    display: flex;
+    gap: 0.4rem;
+    flex-wrap: wrap;
+  }
+
+  .pm-cover-preview:empty {
+    display: none;
+  }
+
+  .pm-cover-preview img,
+  .pm-cover-preview video {
+    max-inline-size: 16rem;
+    max-block-size: 10rem;
+    border-radius: 0.5rem;
+    border: 1px solid var(--line);
+    background: var(--bg);
+    display: block;
+  }
+
+  .pm-thumb {
+    inline-size: 3.6rem;
+    block-size: 2.4rem;
+    object-fit: cover;
+    border-radius: 0.3rem;
+    border: 1px solid var(--line);
+    background: var(--code-bg);
+    flex: none;
+  }
+
+  .pm-item-main {
+    display: flex;
+    gap: 0.5rem;
+    align-items: center;
+    min-inline-size: 0;
+  }
+
+  .pm-item-main > div {
+    min-inline-size: 0;
+  }
+
   @media (max-width: 40rem) {
     .pm-row {
       grid-template-columns: 1fr;
@@ -268,6 +325,8 @@ import Base from '../../layouts/Base.astro';
     source: string;
     len: number;
     sort: number;
+    cover?: string;
+    cover_kind?: string;
     body: string;
     updated_at?: number;
   };
@@ -292,6 +351,9 @@ import Base from '../../layouts/Base.astro';
   const fSource = $<HTMLSelectElement>('#pm-source');
   const fSort = $<HTMLInputElement>('#pm-sort');
   const fBody = $<HTMLTextAreaElement>('#pm-body');
+  const fCover = $<HTMLInputElement>('#pm-cover');
+  const coverFile = $<HTMLInputElement>('#pm-cover-file');
+  const coverPreview = $<HTMLElement>('#pm-cover-preview');
   const errEl = $<HTMLElement>('#pm-err');
 
   let rows: PromptRow[] = [];
@@ -308,6 +370,87 @@ import Base from '../../layouts/Base.astro';
 
   function esc(s: string) {
     return s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] ?? c);
+  }
+
+  const isVideoUrl = (url: string) => /\.(mp4|webm|mov|m4v)(\?|#|$)/i.test(url);
+
+  function renderCoverPreview() {
+    const url = fCover.value.trim();
+    if (!url) {
+      coverPreview.innerHTML = '';
+      return;
+    }
+    coverPreview.innerHTML = isVideoUrl(url)
+      ? `<video src="${esc(url)}" controls muted playsinline preload="metadata"></video>`
+      : `<img src="${esc(url)}" alt="封面预览" />`;
+  }
+
+  type PubCfg = { owner: string; repo: string; branch: string; token: string };
+
+  function pubCfg(): PubCfg {
+    try {
+      const raw = localStorage.getItem('dashai.publish');
+      const saved = raw ? (JSON.parse(raw) as Partial<PubCfg>) : {};
+      return {
+        owner: saved.owner || 'dsAI-Q',
+        repo: saved.repo || 'blog',
+        branch: saved.branch || 'main',
+        token: saved.token || '',
+      };
+    } catch {
+      return { owner: 'dsAI-Q', repo: 'blog', branch: 'main', token: '' };
+    }
+  }
+
+  function toBase64(buf: ArrayBuffer) {
+    const bytes = new Uint8Array(buf);
+    let binary = '';
+    for (let i = 0; i < bytes.length; i += 0x8000) {
+      binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+    }
+    return btoa(binary);
+  }
+
+  async function uploadCover(file: File) {
+    const cfg = pubCfg();
+    if (!cfg.token) {
+      throw new Error('上传封面需要 GitHub Token：先去 /edit/ 底部「发布设置」填一次（同站点共用）。');
+    }
+    const kind = file.type.startsWith('video/') ? 'video' : 'image';
+    if (kind === 'video' && file.size > 20 * 1024 * 1024) throw new Error('视频超过 20MB，请先压缩，或改用链接。');
+    if (kind === 'image' && file.size > 5 * 1024 * 1024) throw new Error('图片超过 5MB，请先压缩，或改用链接。');
+
+    const ext = (file.name.split('.').pop() || (kind === 'video' ? 'mp4' : 'jpg'))
+      .toLowerCase()
+      .replace(/[^a-z0-9]/g, '');
+    const base =
+      (file.name.split('.')[0] || 'cover')
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-+|-+$/g, '')
+        .slice(0, 40) || 'cover';
+    const path = `public/uploads/prompts/${Date.now().toString(36)}-${base}.${ext}`;
+    const res = await fetch(
+      `https://api.github.com/repos/${encodeURIComponent(cfg.owner)}/${encodeURIComponent(cfg.repo)}/contents/${path}`,
+      {
+        method: 'PUT',
+        headers: {
+          Accept: 'application/vnd.github+json',
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${cfg.token}`,
+        },
+        body: JSON.stringify({
+          message: `prompt cover: ${path}`,
+          content: toBase64(await file.arrayBuffer()),
+          branch: cfg.branch,
+        }),
+      },
+    );
+    if (!res.ok) {
+      const detail = (await res.json().catch(() => ({}))) as { message?: string };
+      throw new Error(`上传失败 ${res.status} ${detail.message ?? ''}`);
+    }
+    return `/${path.replace(/^public\//, '')}`;
   }
 
   async function load() {
@@ -351,12 +494,16 @@ import Base from '../../layouts/Base.astro';
     listEl.innerHTML = filtered
       .map(
         (r) => `<li class="pm-item">
-          <div>
-            <div class="pm-item-title">${esc(r.title)}</div>
-            <div class="pm-item-meta">
-              <span>${esc(r.category)}</span><span>${esc(r.model)}</span><span>${esc(r.kind)}</span>
-              <span>${r.source === 'workflow' ? '工作流' : '文档'}</span><span>${r.len} 字</span>
-              ${r.origin ? `<span>${esc(r.origin)}</span>` : ''}<span>排序 ${r.sort}</span>
+          <div class="pm-item-main">
+            ${r.cover ? `<img class="pm-thumb" src="${esc(r.cover)}" alt="" loading="lazy" />` : ''}
+            <div>
+              <div class="pm-item-title">${esc(r.title)}</div>
+              <div class="pm-item-meta">
+                <span>${esc(r.category)}</span><span>${esc(r.model)}</span><span>${esc(r.kind)}</span>
+                <span>${r.source === 'workflow' ? '工作流' : '文档'}</span><span>${r.len} 字</span>
+                ${r.origin ? `<span>${esc(r.origin)}</span>` : ''}<span>排序 ${r.sort}</span>
+                ${r.cover ? `<span>${r.cover_kind === 'video' ? '🎬 有视频封面' : '🖼 有图片封面'}</span>` : ''}
+              </div>
             </div>
           </div>
           <div class="pm-item-actions">
@@ -379,6 +526,8 @@ import Base from '../../layouts/Base.astro';
     fSource.value = row?.source ?? 'file';
     fSort.value = String(row?.sort ?? rows.length);
     fBody.value = row?.body ?? '';
+    fCover.value = row?.cover ?? '';
+    renderCoverPreview();
     errEl.hidden = true;
     dialog.showModal();
     if (!row) fTitle.focus();
@@ -400,6 +549,7 @@ import Base from '../../layouts/Base.astro';
       kind: fKind.value,
       source: fSource.value,
       sort: Number(fSort.value) || 0,
+      cover: fCover.value.trim(),
       body: fBody.value,
     };
     msg('正在保存……');
@@ -496,6 +646,27 @@ import Base from '../../layouts/Base.astro';
   });
   $<HTMLButtonElement>('#pm-save').addEventListener('click', () => void save());
   $<HTMLButtonElement>('#pm-cancel').addEventListener('click', () => dialog.close());
+
+  fCover.addEventListener('input', renderCoverPreview);
+  $<HTMLButtonElement>('#pm-cover-clear').addEventListener('click', () => {
+    fCover.value = '';
+    renderCoverPreview();
+  });
+  $<HTMLButtonElement>('#pm-cover-upload').addEventListener('click', () => coverFile.click());
+  coverFile.addEventListener('change', async () => {
+    const file = coverFile.files?.[0];
+    coverFile.value = '';
+    if (!file) return;
+    msg('正在上传封面……');
+    try {
+      const url = await uploadCover(file);
+      fCover.value = url;
+      renderCoverPreview();
+      msg('封面已传到仓库，约 1 分钟后部署完成图片才可访问；现在点「保存」就会挂到这条提示词上。', 'warn');
+    } catch (error) {
+      msg(`上传失败：${(error as Error).message}`, 'err');
+    }
+  });
 
   void load();
 </script>

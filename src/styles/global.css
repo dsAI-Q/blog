@@ -607,6 +607,31 @@
     color: var(--ink-2);
   }
 
+  .prompt-cover {
+    flex: none;
+    inline-size: 4.6rem;
+    block-size: 3rem;
+    object-fit: cover;
+    border-radius: 0.35rem;
+    border: 1px solid var(--line);
+    background-color: var(--code-bg);
+    pointer-events: none;
+  }
+
+  .prompt-media {
+    display: block;
+    margin-block-start: 0.75rem;
+    max-inline-size: 100%;
+    max-block-size: 22rem;
+    border-radius: 0.5rem;
+    border: 1px solid var(--line);
+    background-color: var(--code-bg);
+  }
+
+  .prompt-media-video {
+    background-color: #000;
+  }
+
   .prompt-body {
     padding: 0 0.9rem 0.9rem;
     border-block-start: 1px solid var(--line);

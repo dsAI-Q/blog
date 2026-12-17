@@ -57,6 +57,8 @@ import Base from '../layouts/Base.astro';
     kind: string;
     len: number;
     source: string;
+    cover?: string;
+    cover_kind?: string;
   };
 
   const esc = (s: string) =>
@@ -77,14 +79,28 @@ import Base from '../layouts/Base.astro';
   }
 
   function itemHtml(p: PromptMeta) {
+    const cover = (p.cover ?? '').trim();
+    const isVideo = p.cover_kind === 'video' || /\.(mp4|webm|mov|m4v)(\?|#|$)/i.test(cover);
+    const thumb = !cover
+      ? ''
+      : isVideo
+        ? `<video class="prompt-cover" src="${esc(cover)}#t=0.1" muted playsinline preload="metadata" aria-hidden="true"></video>`
+        : `<img class="prompt-cover" src="${esc(cover)}" alt="" loading="lazy" decoding="async" />`;
+    const media = !cover
+      ? ''
+      : isVideo
+        ? `<video class="prompt-media prompt-media-video" src="${esc(cover)}" controls muted loop playsinline preload="metadata"></video>`
+        : `<img class="prompt-media" src="${esc(cover)}" alt="示例封面" loading="lazy" decoding="async" />`;
+
     return (
       `<li><details class="prompt" data-id="${esc(p.id)}">` +
-      `<summary><span class="prompt-head"><span class="prompt-title">${esc(p.title)}</span>` +
+      `<summary>${thumb}<span class="prompt-head"><span class="prompt-title">${esc(p.title)}</span>` +
       (p.origin ? `<span class="prompt-origin">${esc(p.origin)}</span>` : '') +
       `</span><span class="prompt-tags"><span class="tag">${esc(p.model)}</span>` +
       `<span class="tag">${p.source === 'workflow' ? '工作流' : '文档'}</span>` +
+      (cover ? `<span class="tag">${isVideo ? '示例视频' : '示例图'}</span>` : '') +
       `<span class="prompt-len">${p.len} 字</span></span></summary>` +
-      `<div class="prompt-body"><pre data-loaded="0">展开后自动载入…</pre>` +
+      `<div class="prompt-body">${media}<pre data-loaded="0">展开后自动载入…</pre>` +
       `<button type="button" class="prompt-copy" data-copy>复制全文</button></div>` +
       `</details></li>`
     );

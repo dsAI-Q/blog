@@ -399,7 +399,13 @@ async function adminWords(request, env) {
 const PROMPT_CATS = ['视频', '图像', '通用'];
 const PROMPT_KINDS = ['系统提示词', '提示词'];
 const PROMPT_SOURCES = ['file', 'workflow'];
-const PROMPT_META_COLS = 'id, title, origin, category, model, kind, len, source, sort';
+const PROMPT_META_COLS = 'id, title, origin, category, model, kind, len, source, sort, cover, cover_kind';
+
+function promptCoverKind(cover, hint) {
+  if (!cover) return '';
+  if (hint === 'video' || hint === 'image') return hint;
+  return /\.(mp4|webm|mov|m4v)(\?|#|$)/i.test(cover) ? 'video' : 'image';
+}
 
 function promptMeta(row) {
   return {
@@ -411,6 +417,8 @@ function promptMeta(row) {
     kind: row.kind,
     len: row.len || 0,
     source: row.source === 'workflow' ? 'workflow' : 'file',
+    cover: row.cover || '',
+    cover_kind: row.cover_kind || (row.cover ? promptCoverKind(row.cover) : ''),
   };
 }
 
@@ -418,6 +426,7 @@ function normalizePrompt(p, fallbackSort = 0) {
   const body = typeof p?.body === 'string' ? clean(p.body, 300000) : '';
   const title = clean(p?.title ?? '', 200).replace(/\s+/g, ' ').trim();
   const id = clean(p?.id ?? '', 64).replace(/[^\w-]/g, '');
+  const cover = clean(p?.cover ?? '', 500).trim();
   return {
     id: id || 'p-' + crypto.randomUUID().replace(/-/g, '').slice(0, 8),
     title,
@@ -427,6 +436,8 @@ function normalizePrompt(p, fallbackSort = 0) {
     kind: PROMPT_KINDS.includes(p?.kind) ? p.kind : '提示词',
     source: PROMPT_SOURCES.includes(p?.source) ? p.source : 'file',
     sort: Number.isFinite(Number(p?.sort)) ? Math.trunc(Number(p.sort)) : fallbackSort,
+    cover,
+    cover_kind: promptCoverKind(cover, p?.cover_kind),
     body,
     len: body.length,
   };
@@ -478,12 +489,13 @@ async function adminPromptSave(request, env) {
   if (!item.title) return json({ error: '标题不能为空' }, 400);
   const now = nowSec();
   await env.DB.prepare(
-    `INSERT INTO prompts (id, title, origin, category, model, kind, source, len, sort, body, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `INSERT INTO prompts (id, title, origin, category, model, kind, source, len, sort, cover, cover_kind, body, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT(id) DO UPDATE SET
        title = excluded.title, origin = excluded.origin, category = excluded.category,
        model = excluded.model, kind = excluded.kind, source = excluded.source,
-       len = excluded.len, sort = excluded.sort, body = excluded.body, updated_at = excluded.updated_at`,
+       len = excluded.len, sort = excluded.sort, cover = excluded.cover,
+       cover_kind = excluded.cover_kind, body = excluded.body, updated_at = excluded.updated_at`,
   )
     .bind(
       item.id,
@@ -495,6 +507,8 @@ async function adminPromptSave(request, env) {
       item.source,
       item.len,
       item.sort,
+      item.cover,
+      item.cover_kind,
       item.body,
       now,
       now,
@@ -532,12 +546,13 @@ async function adminPromptsImport(request, env) {
   const invalid = items.find((p) => !p.title);
   if (invalid) return json({ error: '有条目缺少标题' }, 400);
 
-  const stmt = `INSERT INTO prompts (id, title, origin, category, model, kind, source, len, sort, body, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  const stmt = `INSERT INTO prompts (id, title, origin, category, model, kind, source, len, sort, cover, cover_kind, body, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT(id) DO UPDATE SET
        title = excluded.title, origin = excluded.origin, category = excluded.category,
        model = excluded.model, kind = excluded.kind, source = excluded.source,
-       len = excluded.len, sort = excluded.sort, body = excluded.body, updated_at = excluded.updated_at`;
+       len = excluded.len, sort = excluded.sort, cover = excluded.cover,
+       cover_kind = excluded.cover_kind, body = excluded.body, updated_at = excluded.updated_at`;
   const now = nowSec();
   for (let start = 0; start < items.length; start += 40) {
     const chunk = items.slice(start, start + 40);
@@ -553,6 +568,8 @@ async function adminPromptsImport(request, env) {
           item.source,
           item.len,
           item.sort,
+          item.cover,
+          item.cover_kind,
           item.body,
           now,
           now,
