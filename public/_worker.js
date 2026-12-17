@@ -640,7 +640,8 @@ export default {
       const response = await env.ASSETS.fetch(request);
       const headers = new Headers(response.headers);
       // Pages 的静态资源自带 cache-control，必须无条件覆盖才能生效
-      headers.set('Cache-Control', cacheControlFor(url.pathname));
+      // 404 等错误响应不能按资源缓存，否则文件上线后还会被旧 404 挡住一天
+      headers.set('Cache-Control', response.status < 400 ? cacheControlFor(url.pathname) : 'no-store');
       return new Response(response.body, {
         status: response.status,
         statusText: response.statusText,
