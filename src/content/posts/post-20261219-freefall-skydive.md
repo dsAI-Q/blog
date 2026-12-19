@@ -1,11 +1,11 @@
 ---
 title: "OpenAI Skydive 火了！开源克隆体72小时爆发：Freefall 两天2.5万星，动嘴就能操作电脑，支持Win/mac！"
-description: "OpenAI Skydive 刚推出不到一天，开源平替 Freefall 两天就拿到 2.5 万星：动嘴就能操作电脑，支持 Windows / macOS，还能接 Ollama、LM Studio 本地免费跑。"
+description: "OpenAI Skydive 刚推出不到一天，开源平替 Freefall 两天就拿到 2.5 万星：动嘴就能操作电脑，支持 Windows / macOS/安卓，还能接 Ollama、LM Studio 本地免费跑。"
 date: 2026-12-19
 tags: [教程, 工具]
 draft: false
+pinned: false
 ---
-
 最近，OpenAI 刚刚推出的 Skydive 彻底火了！这是一种全新的电脑交互方式，让你真正实现动动嘴就能操作电脑。无论是打开软件、浏览网页，还是处理各种繁琐的日常任务，你只需要通过语音或文字告诉它想做什么，它就能实时观察你的电脑屏幕，自动规划并执行相应的操作。简单来说，就是你负责发号施令，AI 负责动手干活！
 
 ![](/uploads/freefall-20261219/01.webp)
