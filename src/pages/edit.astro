@@ -616,6 +616,36 @@ import { SITE } from '../consts';
   .agent-err {
     color: oklch(55% 0.18 25);
   }
+
+  /* 状态浮动提示（JS 动态创建，必须用 :global） */
+  :global(.ed-toast) {
+    position: fixed;
+    inset-block-start: 0.9rem;
+    inset-inline: 0;
+    margin-inline: auto;
+    z-index: 60;
+    inline-size: fit-content;
+    max-inline-size: min(40rem, 92vw);
+    padding: 0.55rem 1rem;
+    border-radius: 0.5rem;
+    font-size: 0.85rem;
+    line-height: 1.5;
+    color: var(--ink-1);
+    background-color: var(--surface);
+    border: 1px solid var(--line);
+    box-shadow: 0 8px 24px rgb(0 0 0 / 0.16);
+    cursor: pointer;
+    overflow-wrap: anywhere;
+  }
+
+  :global(.ed-toast[data-kind='warn']) {
+    border-color: oklch(70% 0.14 60);
+  }
+
+  :global(.ed-toast[data-kind='err']) {
+    border-color: oklch(60% 0.18 25);
+    color: oklch(45% 0.18 25);
+  }
 </style>
 
 <script>
@@ -639,9 +669,33 @@ import { SITE } from '../consts';
   const imageInput = $<HTMLInputElement>('#file-image');
 
   /* ---------- 状态栏 ---------- */
+  let toastEl: HTMLElement | null = null;
+  let toastTimer = 0;
+
   function setStatus(text: string, kind: StatusKind = 'ok') {
     statusEl.textContent = text;
     statusEl.dataset.kind = kind;
+
+    // 顶部浮动提示：状态栏在页面最底部，手机上经常看不到，发布没反应多半是它被滚出屏幕了
+    if (!toastEl) {
+      toastEl = document.createElement('div');
+      toastEl.className = 'ed-toast';
+      toastEl.setAttribute('role', 'status');
+      toastEl.addEventListener('click', () => {
+        if (toastEl) toastEl.hidden = true;
+      });
+      document.body.append(toastEl);
+    }
+    toastEl.textContent = text;
+    toastEl.dataset.kind = kind;
+    toastEl.hidden = false;
+    window.clearTimeout(toastTimer);
+    toastTimer = window.setTimeout(
+      () => {
+        if (toastEl) toastEl.hidden = true;
+      },
+      kind === 'ok' ? 4500 : 8000,
+    );
   }
 
   /* ---------- 日期与文件名 ---------- */
