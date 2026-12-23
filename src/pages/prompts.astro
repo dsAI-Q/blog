@@ -4,44 +4,35 @@ import Base from '../layouts/Base.astro';
 
 <Base
   wide
-  title="ComfyUI 提示词"
-  description="ComfyUI 提示词库：图像与视频的模型、系统提示词，点开看全文、一键复制。"
+  title="AI视觉提示词库"
+  description="AI视觉提示词库：MiniMax H3 视频提示词和其他模型提示词，点开看全文、一键复制。"
 >
-  <div class="page-column">
+  <div class="page-column prompts-page">
     <section class="welcome">
-      <h1>ComfyUI 提示词</h1>
+      <h1>AI视觉提示词库</h1>
       <p class="lede" id="prompt-lede">正在加载提示词…</p>
 
-      <nav class="prompt-filters" aria-label="分类筛选" id="prompt-filters"></nav>
+      <nav class="prompt-filters" aria-label="模型筛选" id="prompt-filters"></nav>
     </section>
 
-    <div id="all">
-      <div class="prompt-columns">
-        <section id="视频" class="prompt-column">
-          <h2 class="prompt-column-title">
-            AI 视频提示词库 <span class="prompt-column-count" data-count="视频"></span>
-          </h2>
-          <div data-list="视频"><p class="muted">正在加载…</p></div>
-        </section>
-
-        <section id="图像" class="prompt-column">
-          <h2 class="prompt-column-title">
-            AI 图像提示词库 <span class="prompt-column-count" data-count="图像"></span>
-          </h2>
-          <div data-list="图像"><p class="muted">正在加载…</p></div>
-        </section>
-      </div>
-
-      <section id="通用" class="prompt-column prompt-column-wide" hidden>
-        <h2 class="prompt-column-title">
-          AI 通用提示词库 <span class="prompt-column-count" data-count="通用"></span>
+    <div class="prompt-panels">
+      <section id="h3" class="prompt-panel">
+        <h2 class="prompt-panel-title">
+          MiniMax H3 <span class="prompt-panel-count" data-count="h3"></span>
         </h2>
-        <div data-list="通用"></div>
+        <div data-panel="h3"><p class="muted">正在加载…</p></div>
+      </section>
+
+      <section id="others" class="prompt-panel">
+        <h2 class="prompt-panel-title">
+          其他模型 <span class="prompt-panel-count" data-count="others"></span>
+        </h2>
+        <div data-panel="others"><p class="muted">正在加载…</p></div>
       </section>
     </div>
 
     <p class="prompt-foot muted">
-      正文按需加载（一次载入全部，之后即刻可用）。「工作流」标签表示这条直接来自 ComfyUI 工作流里的节点原文。
+      正文按需加载（一次载入全部，之后即刻可用），新添加的提示词排在最上面。「工作流」标签表示这条直接来自 ComfyUI 工作流里的节点原文。
     </p>
   </div>
 </Base>
@@ -106,13 +97,26 @@ import Base from '../layouts/Base.astro';
     );
   }
 
-  function listHtml(items: PromptMeta[]) {
+  function kindBlocks(items: PromptMeta[]) {
     return ['系统提示词', '提示词']
       .map((kind) => {
         const list = items.filter((p) => p.kind === kind);
         if (list.length === 0) return '';
         return (
           `<h3 class="prompt-kind">${kind} · ${list.length}</h3>` +
+          `<ul class="prompt-list">${list.map(itemHtml).join('')}</ul>`
+        );
+      })
+      .join('');
+  }
+
+  function modelBlocks(items: PromptMeta[]) {
+    const models = [...new Set(items.map((p) => p.model))];
+    return models
+      .map((model) => {
+        const list = items.filter((p) => p.model === model);
+        return (
+          `<h3 class="prompt-kind">${esc(model)} · ${list.length}</h3>` +
           `<ul class="prompt-list">${list.map(itemHtml).join('')}</ul>`
         );
       })
@@ -128,43 +132,38 @@ import Base from '../layouts/Base.astro';
       items = [];
     }
 
-    const counts: Record<string, number> = { 视频: 0, 图像: 0, 通用: 0 };
-    for (const p of items) counts[p.category] = (counts[p.category] ?? 0) + 1;
-    const workflow = items.filter((p) => p.source === 'workflow').length;
+    const h3 = items.filter((p) => p.model === 'MiniMax H3');
+    const others = items.filter((p) => p.model !== 'MiniMax H3');
 
     const lede = document.querySelector('#prompt-lede');
     if (lede) {
-      lede.textContent = `共 ${items.length} 条，其中 ${workflow} 条直接取自实际在用的 ComfyUI 工作流节点。点开看全文，一键复制。`;
+      lede.textContent = `共 ${items.length} 条：MiniMax H3 ${h3.length} 条、其他模型 ${others.length} 条。点开看全文，一键复制。`;
     }
 
     const filters = document.querySelector('#prompt-filters');
     if (filters) {
-      const models = [...new Set(items.map((p) => p.model))].map((m) => ({
-        m,
-        n: items.filter((p) => p.model === m).length,
-      }));
+      const otherModels = [...new Set(others.map((p) => p.model))];
       filters.innerHTML =
         `<a href="#all">全部 ${items.length}</a>` +
-        ['视频', '图像', '通用']
-          .filter((c) => counts[c] > 0)
-          .map((c) => `<a href="#${c}">${c} ${counts[c]}</a>`)
-          .join('') +
-        models
-          .map((x) => `<a class="prompt-filter-model" href="#all" data-model="${esc(x.m)}">${esc(x.m)} ${x.n}</a>`)
+        `<a href="#h3">MiniMax H3 ${h3.length}</a>` +
+        `<a href="#others">其他 ${others.length}</a>` +
+        otherModels
+          .map((m) => {
+            const n = others.filter((p) => p.model === m).length;
+            return `<a class="prompt-filter-model" href="#others" data-model="${esc(m)}">${esc(m)} ${n}</a>`;
+          })
           .join('');
     }
 
-    for (const cat of ['视频', '图像', '通用']) {
-      const wrap = document.querySelector(`[data-list="${cat}"]`);
-      if (wrap) wrap.innerHTML = listHtml(items.filter((p) => p.category === cat));
-      const badge = document.querySelector(`[data-count="${cat}"]`);
-      if (badge) badge.textContent = `${counts[cat]} 条`;
-    }
-    const universalSection = document.querySelector('#通用');
-    if (universalSection) {
-      if (counts['通用'] > 0) universalSection.removeAttribute('hidden');
-      else universalSection.setAttribute('hidden', '');
-    }
+    const h3Box = document.querySelector('[data-panel="h3"]');
+    if (h3Box) h3Box.innerHTML = kindBlocks(h3);
+    const otherBox = document.querySelector('[data-panel="others"]');
+    if (otherBox) otherBox.innerHTML = modelBlocks(others);
+
+    const h3Count = document.querySelector('[data-count="h3"]');
+    if (h3Count) h3Count.textContent = `${h3.length} 条`;
+    const otherCount = document.querySelector('[data-count="others"]');
+    if (otherCount) otherCount.textContent = `${others.length} 条`;
   }
   void render();
 
@@ -217,3 +216,46 @@ import Base from '../layouts/Base.astro';
     }, 1600);
   });
 </script>
+
+<style>
+  .prompts-page {
+    inline-size: min(100%, 112rem);
+    max-inline-size: none;
+  }
+
+  .prompt-panels {
+    display: grid;
+    grid-template-columns: minmax(0, 1.85fr) minmax(0, 1fr);
+    gap: 1rem;
+    align-items: start;
+    margin-block-start: 1.25rem;
+  }
+
+  .prompt-panel {
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background-color: var(--surface);
+    padding: 0.9rem 1rem 1rem;
+    min-inline-size: 0;
+  }
+
+  .prompt-panel-title {
+    display: flex;
+    align-items: baseline;
+    gap: 0.5rem;
+    margin: 0 0 0.4rem;
+    font-size: 1.05rem;
+  }
+
+  .prompt-panel-count {
+    font-size: 0.8rem;
+    font-weight: 500;
+    color: var(--ink-2);
+  }
+
+  @media (max-width: 64rem) {
+    .prompt-panels {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+</style>

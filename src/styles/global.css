@@ -537,6 +537,32 @@
     gap: 0.4rem;
   }
 
+  /* 左右两个大框（H3 / 其他模型）里的提示词按两列排 */
+  .prompt-panel .prompt-list {
+    display: block;
+    column-count: 2;
+    column-gap: 0.6rem;
+  }
+
+  .prompt-panel .prompt-list > li {
+    break-inside: avoid;
+    margin-block-end: 0.5rem;
+  }
+
+  .prompt-panel .prompt-kind {
+    margin-block: 1.1rem 0.45rem;
+  }
+
+  .prompt-panel .prompt-kind:first-child {
+    margin-block-start: 0.2rem;
+  }
+
+  @media (max-width: 52rem) {
+    .prompt-panel .prompt-list {
+      column-count: 1;
+    }
+  }
+
   .prompt {
     border: 1px solid var(--line);
     border-radius: 0.55rem;

@@ -87,7 +87,6 @@ import Base from '../../layouts/Base.astro';
               <option value="workflow">工作流</option>
             </select>
           </label>
-          <label><span>排序（小的靠前）</span><input id="pm-sort" type="number" step="1" value="0" /></label>
         </div>
         <label><span>正文</span><textarea id="pm-body" rows="14" spellcheck="false"></textarea></label>
         <div class="pm-cover">
@@ -349,7 +348,6 @@ import Base from '../../layouts/Base.astro';
   const fModel = $<HTMLInputElement>('#pm-model-input');
   const fKind = $<HTMLSelectElement>('#pm-kind-input');
   const fSource = $<HTMLSelectElement>('#pm-source');
-  const fSort = $<HTMLInputElement>('#pm-sort');
   const fBody = $<HTMLTextAreaElement>('#pm-body');
   const fCover = $<HTMLInputElement>('#pm-cover');
   const coverFile = $<HTMLInputElement>('#pm-cover-file');
@@ -501,7 +499,7 @@ import Base from '../../layouts/Base.astro';
               <div class="pm-item-meta">
                 <span>${esc(r.category)}</span><span>${esc(r.model)}</span><span>${esc(r.kind)}</span>
                 <span>${r.source === 'workflow' ? '工作流' : '文档'}</span><span>${r.len} 字</span>
-                ${r.origin ? `<span>${esc(r.origin)}</span>` : ''}<span>排序 ${r.sort}</span>
+                ${r.origin ? `<span>${esc(r.origin)}</span>` : ''}
                 ${r.cover ? `<span>${r.cover_kind === 'video' ? '🎬 有视频封面' : '🖼 有图片封面'}</span>` : ''}
               </div>
             </div>
@@ -524,7 +522,6 @@ import Base from '../../layouts/Base.astro';
     fModel.value = row?.model ?? '通用';
     fKind.value = row?.kind ?? '提示词';
     fSource.value = row?.source ?? 'file';
-    fSort.value = String(row?.sort ?? rows.length);
     fBody.value = row?.body ?? '';
     fCover.value = row?.cover ?? '';
     renderCoverPreview();
@@ -548,7 +545,6 @@ import Base from '../../layouts/Base.astro';
       model: fModel.value.trim() || '通用',
       kind: fKind.value,
       source: fSource.value,
-      sort: Number(fSort.value) || 0,
       cover: fCover.value.trim(),
       body: fBody.value,
     };

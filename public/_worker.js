@@ -458,7 +458,7 @@ async function listPrompts(env, url) {
   }
   const full = url.searchParams.get('full') === '1';
   const { results } = await env.DB.prepare(
-    `SELECT ${PROMPT_META_COLS}${full ? ', body' : ''} FROM prompts ORDER BY sort ASC, id ASC`,
+    `SELECT ${PROMPT_META_COLS}${full ? ', body' : ''} FROM prompts ORDER BY created_at DESC, id ASC`,
   ).all();
   return json({
     prompts: (results ?? []).map((row) => {
@@ -472,7 +472,7 @@ async function listPrompts(env, url) {
 async function adminPromptsList(env) {
   if (!env.DB) return json({ prompts: [] });
   const { results } = await env.DB.prepare(
-    `SELECT ${PROMPT_META_COLS}, body, updated_at FROM prompts ORDER BY sort ASC, id ASC`,
+    `SELECT ${PROMPT_META_COLS}, body, updated_at FROM prompts ORDER BY created_at DESC, id ASC`,
   ).all();
   return json({ prompts: results ?? [] });
 }
