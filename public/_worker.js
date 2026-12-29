@@ -580,6 +580,64 @@ async function adminPromptsImport(request, env) {
   return json({ ok: true, imported: items.length });
 }
 
+/* ---------------- 代理商推广页配置 ---------------- */
+
+const AGENT_CONFIG_DEFAULTS = {
+  brand: '大圣Ai自习室',
+  headline: 'AI智能体、ComfyUI 一对一实战教学',
+  basicPrice: '500',
+  lifePrice: '2000',
+  wechat: 'qrock168',
+  qq: '1416655191',
+};
+
+function sanitizeAgentConfig(input, base) {
+  const out = { ...base };
+  const text = (v, max) => (typeof v === 'string' ? v.replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, max) : '');
+  if (input?.brand !== undefined) out.brand = text(input.brand, 60) || base.brand;
+  if (input?.headline !== undefined) out.headline = text(input.headline, 120) || base.headline;
+  const price = (v) => text(v, 12).replace(/[^\d.]/g, '');
+  if (input?.basicPrice !== undefined) { const p = price(input.basicPrice); if (p) out.basicPrice = p; }
+  if (input?.lifePrice !== undefined) { const p = price(input.lifePrice); if (p) out.lifePrice = p; }
+  if (input?.wechat !== undefined) out.wechat = text(input.wechat, 60);
+  if (input?.qq !== undefined) out.qq = text(input.qq, 60);
+  return out;
+}
+
+async function readAgentConfig(env) {
+  if (!env.DB) return { ...AGENT_CONFIG_DEFAULTS };
+  try {
+    const row = await env.DB.prepare("SELECT value FROM site_config WHERE key = 'agent_page'").first();
+    if (row?.value) return sanitizeAgentConfig(JSON.parse(row.value), { ...AGENT_CONFIG_DEFAULTS });
+  } catch {}
+  return { ...AGENT_CONFIG_DEFAULTS };
+}
+
+async function getAgentConfig(env) {
+  return json(await readAgentConfig(env));
+}
+
+async function adminAgentConfig(request, env) {
+  if (!env.DB) return json({ error: '数据库未绑定' }, 503);
+  let payload;
+  try {
+    payload = await request.json();
+  } catch {
+    return json({ error: '请求格式不对' }, 400);
+  }
+  const base = await readAgentConfig(env);
+  const next = sanitizeAgentConfig(payload, base);
+  await env.DB.prepare(
+    'CREATE TABLE IF NOT EXISTS site_config (key TEXT PRIMARY KEY, value TEXT NOT NULL, updated_at INTEGER NOT NULL)',
+  ).run();
+  await env.DB.prepare(
+    "INSERT INTO site_config (key, value, updated_at) VALUES ('agent_page', ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at",
+  )
+    .bind(JSON.stringify(next), nowSec())
+    .run();
+  return json({ ok: true, config: next });
+}
+
 async function handleApi(request, env, url, isEditApi) {
   const path = url.pathname;
   const method = request.method;
@@ -592,9 +650,12 @@ async function handleApi(request, env, url, isEditApi) {
     if (path === '/edit/api/prompts' && method === 'POST') return adminPromptSave(request, env);
     if (path === '/edit/api/prompts' && method === 'DELETE') return adminPromptDelete(env, url);
     if (path === '/edit/api/prompts/import' && method === 'POST') return adminPromptsImport(request, env);
+    if (path === '/edit/api/agent-config' && method === 'GET') return getAgentConfig(env);
+    if (path === '/edit/api/agent-config' && method === 'POST') return adminAgentConfig(request, env);
     return json({ error: '接口不存在' }, 404);
   }
 
+  if (path === '/api/agent-config' && method === 'GET') return getAgentConfig(env);
   if (path === '/api/prompts' && method === 'GET') return listPrompts(env, url);
   if (path === '/api/discuss/threads' && method === 'GET') return listThreads(env, url);
   if (path === '/api/discuss/thread' && method === 'GET') return getThread(env, url);

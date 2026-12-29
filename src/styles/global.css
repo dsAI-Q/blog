@@ -1555,12 +1555,75 @@
     vertical-align: top;
   }
 
-  /* 套餐表前两列（类型、价格）别被挤成两行 */
-  .prose td:first-child,
-  .prose th:first-child,
-  .prose td:nth-child(2),
-  .prose th:nth-child(2) {
+  /* 套餐表前两列（类型、价格）别被挤成两行——只对 /vip/ 页生效，其他长表格不能 nowrap */
+  .vip-prose td:first-child,
+  .vip-prose th:first-child,
+  .vip-prose td:nth-child(2),
+  .vip-prose th:nth-child(2) {
     white-space: nowrap;
+  }
+
+  /* 宽表格统一放进可横向滚动的容器，避免列被压成竖排 */
+  .table-scroll {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    margin-block: 1rem;
+    border: 1px solid var(--line);
+    border-radius: 0.55rem;
+    background-color: var(--surface);
+  }
+
+  .table-scroll > table {
+    margin: 0;
+    inline-size: 100%;
+    border-collapse: collapse;
+    font-size: 0.9rem;
+    line-height: 1.65;
+  }
+
+  .table-scroll th,
+  .table-scroll td {
+    padding: 0.55rem 0.7rem;
+    border-block-end: 1px solid var(--line);
+    text-align: start;
+    vertical-align: top;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .table-scroll th {
+    background-color: var(--bg);
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  .table-scroll tr:last-child td {
+    border-block-end: 0;
+  }
+
+  /* 三列表（主题 / 具体内容 / 目标产出）：给最后一列合理最小宽度，别让它变成竖条 */
+  .table-scroll.cols-3 > table {
+    min-inline-size: 46rem;
+  }
+
+  .table-scroll.cols-3 td:first-child,
+  .table-scroll.cols-3 th:first-child {
+    inline-size: 15%;
+    min-inline-size: 6.5rem;
+  }
+
+  .table-scroll.cols-3 td:last-child,
+  .table-scroll.cols-3 th:last-child {
+    inline-size: 24%;
+    min-inline-size: 11rem;
+  }
+
+  .table-scroll.cols-4 > table {
+    min-inline-size: 52rem;
+  }
+
+  .table-scroll.cols-2 > table {
+    min-inline-size: 30rem;
   }
 
   .prose hr {

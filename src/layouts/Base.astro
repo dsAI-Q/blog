@@ -11,9 +11,11 @@ interface Props {
   wide?: boolean;
   /** 深色主题（首页用，配合整页流体背景） */
   dark?: boolean;
+  /** 无导航、无页脚的精简页（代理商推广页用） */
+  bare?: boolean;
 }
 
-const { title, description = SITE.description, article = false, wide = false, dark = false } = Astro.props;
+const { title, description = SITE.description, article = false, wide = false, dark = false, bare = false } = Astro.props;
 const pageTitle = title ? `${title} · ${SITE.title}` : SITE.title;
 const canonical = new URL(Astro.url.pathname, Astro.site);
 const ogImage = new URL('/images/banner.jpg', Astro.site).toString();
@@ -51,7 +53,8 @@ const currentPath = Astro.url.pathname;
   <body>
     <a class="skip" href="#main">跳到正文</a>
 
-    <header class="site-header">
+    {!bare && (
+      <header class="site-header">
       <div class="wrap bar">
         <a class="brand" href="/">
           <img
@@ -83,11 +86,13 @@ const currentPath = Astro.url.pathname;
         </nav>
       </div>
     </header>
+    )}
 
     <main id="main" class={wide ? 'wrap wrap-wide' : 'wrap'}>
       <slot />
     </main>
 
+    {!bare && (
     <footer class="site-footer">
       <div class="wrap bar">
         <p>© {new Date().getFullYear()} {SITE.author}</p>
@@ -103,6 +108,7 @@ const currentPath = Astro.url.pathname;
         </p>
       </div>
     </footer>
+    )}
 
     <!-- 全站累计访问量：每次打开页面记一次（同浏览器 30 分钟内刷新不重复），首页横幅右下角按 ×50 显示 -->
     <script is:inline>
@@ -141,6 +147,21 @@ const currentPath = Astro.url.pathname;
           .then((r) => (r.ok ? r.json() : null))
           .then((data) => show(data && data.total))
           .catch(() => {});
+      })();
+    </script>
+
+    <!-- 宽表格包一层可横向滚动容器（避免列被压成竖排） -->
+    <script is:inline>
+      (() => {
+        for (const table of document.querySelectorAll('.prose table')) {
+          if (table.parentElement && table.parentElement.classList.contains('table-scroll')) continue;
+          const row = table.querySelector('tr');
+          const cols = row ? row.children.length : 0;
+          const wrap = document.createElement('div');
+          wrap.className = `table-scroll cols-${cols}`;
+          table.parentNode.insertBefore(wrap, table);
+          wrap.appendChild(table);
+        }
       })();
     </script>
   </body>

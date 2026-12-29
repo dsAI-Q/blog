@@ -1,0 +1,161 @@
+---
+import Base from '../layouts/Base.astro';
+import { getEntry, render } from 'astro:content';
+
+const entry = await getEntry('pages', 'schedule');
+if (!entry) throw new Error('缺少 src/content/pages/schedule.md');
+
+const { Content } = await render(entry);
+---
+
+<Base
+  wide
+  bare
+  title="AI智能体、ComfyUI 一对一实战教学"
+  description="大圣Ai自习室 Ai 一对一陪练课程：AI智能体、ComfyUI 实战教学，本地部署、工作流、定制软件，零基础也能上手。"
+>
+  <div class="page-column agent-page">
+    <header class="agent-head">
+      <p class="agent-brand" data-agent="brand">大圣Ai自习室</p>
+      <h1 data-agent="headline">AI智能体、ComfyUI 一对一实战教学</h1>
+      <p class="agent-sub">零基础也能上手：本地部署、插件、环境、工作流，全程手把手，问题当场解决。</p>
+
+      <div class="agent-prices" aria-label="课程价格">
+        <div class="agent-price">
+          <span>入门级</span>
+          <strong>¥ <span data-agent="basicPrice">500</span></strong>
+        </div>
+        <div class="agent-price">
+          <span>终身晋级</span>
+          <strong>¥ <span data-agent="lifePrice">2000</span></strong>
+        </div>
+      </div>
+
+      <p class="agent-contact">
+        报名咨询：微信 <strong data-agent="wechat">qrock168</strong> · QQ <strong data-agent="qq">1416655191</strong>
+      </p>
+    </header>
+
+    <article class="prose agent-prose" data-agent-content>
+      <Content />
+    </article>
+  </div>
+</Base>
+
+<style>
+  .agent-page {
+    padding-block-end: 3rem;
+  }
+
+  .agent-head {
+    padding-block: 2rem 0.5rem;
+    border-block-end: 1px solid var(--line);
+    margin-block-end: 1rem;
+  }
+
+  .agent-brand {
+    margin: 0;
+    font-size: 0.9rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    color: var(--brand);
+  }
+
+  .agent-head h1 {
+    margin: 0.4rem 0 0.5rem;
+    font-size: clamp(1.5rem, 1.2rem + 1.6vw, 2.1rem);
+    line-height: 1.35;
+  }
+
+  .agent-sub {
+    margin: 0;
+    color: var(--ink-2);
+    font-size: 0.95rem;
+  }
+
+  .agent-prices {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    margin-block-start: 1.1rem;
+  }
+
+  .agent-price {
+    display: flex;
+    align-items: baseline;
+    gap: 0.6rem;
+    padding: 0.55rem 0.9rem;
+    border: 1px solid var(--line);
+    border-radius: 0.6rem;
+    background-color: var(--surface);
+  }
+
+  .agent-price span {
+    font-size: 0.82rem;
+    color: var(--ink-2);
+  }
+
+  .agent-price strong {
+    font-size: 1.25rem;
+    color: var(--brand);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .agent-contact {
+    margin-block-start: 0.9rem;
+    font-size: 0.92rem;
+    color: var(--ink-2);
+  }
+
+  .agent-contact strong {
+    color: var(--ink-1);
+  }
+</style>
+
+<script>
+  type AgentCfg = {
+    brand: string;
+    headline: string;
+    basicPrice: string;
+    lifePrice: string;
+    wechat: string;
+    qq: string;
+  };
+
+  async function applyConfig() {
+    let cfg: Partial<AgentCfg> | null = null;
+    try {
+      const res = await fetch('/api/agent-config', { cache: 'no-store' });
+      if (res.ok) cfg = (await res.json()) as Partial<AgentCfg>;
+    } catch {
+      cfg = null;
+    }
+    if (!cfg) return;
+
+    for (const el of document.querySelectorAll<HTMLElement>('[data-agent]')) {
+      const key = el.dataset.agent as keyof AgentCfg;
+      const val = cfg[key];
+      if (typeof val === 'string' && val) el.textContent = val;
+    }
+    if (cfg.brand && cfg.headline) document.title = `${cfg.headline} · ${cfg.brand}`;
+
+    // 正文里的「500 元」「2000 元」跟着后台价格走
+    const map: Record<string, string | undefined> = { '500': cfg.basicPrice, '2000': cfg.lifePrice };
+    const root = document.querySelector('[data-agent-content]');
+    if (!root) return;
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    const nodes: Text[] = [];
+    while (walker.nextNode()) nodes.push(walker.currentNode as Text);
+    for (const node of nodes) {
+      const value = node.nodeValue;
+      if (!value || !value.includes('元')) continue;
+      const next = value.replace(/(\d+(?:\.\d+)?)(\s*元)/g, (m, num: string, unit: string) => {
+        const hit = map[num];
+        return hit ? `${hit}${unit}` : m;
+      });
+      if (next !== value) node.nodeValue = next;
+    }
+  }
+
+  void applyConfig();
+</script>

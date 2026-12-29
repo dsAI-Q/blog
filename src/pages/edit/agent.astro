@@ -1,0 +1,171 @@
+---
+import Base from '../../layouts/Base.astro';
+---
+
+<Base wide title="推广页设置" description="代理商推广页配置">
+  <div class="page-column">
+    <section class="welcome">
+      <h1>推广页设置</h1>
+      <p class="lede">
+        修改代理商推广页 <code>/agent/</code> 的价格与联系方式，保存后刷新推广页即生效（价格存 D1，不用重新部署）。
+      </p>
+      <p>
+        <a href="/edit/">← 回到文章编辑器</a> · <a href="/edit/prompts/">提示词管理</a> ·
+        <a href="/edit/discuss/">讨论管理</a> · <a href="/agent/" target="_blank" rel="noopener">打开推广页 ↗</a>
+      </p>
+    </section>
+
+    <section class="panel">
+      <h2 class="panel-head">价格与联系方式</h2>
+      <form id="ac-form" class="ac-form">
+        <label><span>品牌名</span><input id="ac-brand" type="text" autocomplete="off" /></label>
+        <label><span>推广页主标题</span><input id="ac-headline" type="text" autocomplete="off" /></label>
+        <div class="ac-row">
+          <label><span>入门级价格（元）</span><input id="ac-basic" type="text" inputmode="decimal" autocomplete="off" /></label>
+          <label><span>终身晋级价格（元）</span><input id="ac-life" type="text" inputmode="decimal" autocomplete="off" /></label>
+        </div>
+        <div class="ac-row">
+          <label><span>联系微信</span><input id="ac-wechat" type="text" autocomplete="off" /></label>
+          <label><span>联系 QQ</span><input id="ac-qq" type="text" autocomplete="off" /></label>
+        </div>
+        <p id="ac-msg" class="ac-msg" hidden></p>
+        <div class="ac-actions">
+          <button type="submit" class="primary btn">保存</button>
+          <button type="button" id="ac-reload" class="btn ghost">重新读取</button>
+        </div>
+      </form>
+    </section>
+  </div>
+</Base>
+
+<style>
+  .ac-form {
+    display: grid;
+    gap: 0.7rem;
+    max-inline-size: 44rem;
+  }
+
+  .ac-form label {
+    display: grid;
+    gap: 0.3rem;
+    font-size: 0.85rem;
+    color: var(--ink-2);
+  }
+
+  .ac-form input {
+    font: inherit;
+    font-size: 0.95rem;
+    color: var(--ink-1);
+    background-color: var(--bg);
+    border: 1px solid var(--line);
+    border-radius: 0.45rem;
+    padding: 0.45rem 0.6rem;
+    min-inline-size: 0;
+  }
+
+  .ac-row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.7rem;
+  }
+
+  .ac-msg {
+    margin: 0;
+    font-size: 0.85rem;
+  }
+
+  .ac-msg[data-kind='err'] {
+    color: oklch(55% 0.18 25);
+  }
+
+  .ac-actions {
+    display: flex;
+    gap: 0.5rem;
+  }
+
+  @media (max-width: 36rem) {
+    .ac-row {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>
+
+<script>
+  type AgentCfg = {
+    brand: string;
+    headline: string;
+    basicPrice: string;
+    lifePrice: string;
+    wechat: string;
+    qq: string;
+  };
+
+  const $ = <T extends HTMLElement>(sel: string) => document.querySelector(sel) as T;
+  const fields = {
+    brand: $<HTMLInputElement>('#ac-brand'),
+    headline: $<HTMLInputElement>('#ac-headline'),
+    basicPrice: $<HTMLInputElement>('#ac-basic'),
+    lifePrice: $<HTMLInputElement>('#ac-life'),
+    wechat: $<HTMLInputElement>('#ac-wechat'),
+    qq: $<HTMLInputElement>('#ac-qq'),
+  };
+  const msgEl = $<HTMLElement>('#ac-msg');
+
+  function msg(text: string, kind: 'ok' | 'err' = 'ok') {
+    if (!text) {
+      msgEl.hidden = true;
+      return;
+    }
+    msgEl.hidden = false;
+    msgEl.dataset.kind = kind;
+    msgEl.textContent = text;
+  }
+
+  function fill(cfg: Partial<AgentCfg>) {
+    for (const key of Object.keys(fields) as (keyof AgentCfg)[]) {
+      fields[key].value = cfg[key] ?? '';
+    }
+  }
+
+  async function load() {
+    msg('正在读取……');
+    try {
+      const res = await fetch('/edit/api/agent-config', { cache: 'no-store' });
+      if (!res.ok) throw new Error(`${res.status}`);
+      const cfg = (await res.json()) as Partial<AgentCfg>;
+      fill(cfg);
+      msg('已读取当前配置。');
+    } catch (error) {
+      msg(`读取失败：${(error as Error).message}`, 'err');
+    }
+  }
+
+  $<HTMLFormElement>('#ac-form').addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const payload: AgentCfg = {
+      brand: fields.brand.value.trim(),
+      headline: fields.headline.value.trim(),
+      basicPrice: fields.basicPrice.value.trim(),
+      lifePrice: fields.lifePrice.value.trim(),
+      wechat: fields.wechat.value.trim(),
+      qq: fields.qq.value.trim(),
+    };
+    msg('正在保存……');
+    try {
+      const res = await fetch('/edit/api/agent-config', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const data = (await res.json()) as { ok?: boolean; error?: string; config?: Partial<AgentCfg> };
+      if (!res.ok || !data.ok) throw new Error(data.error || `保存失败 ${res.status}`);
+      if (data.config) fill(data.config);
+      msg('已保存，刷新 /agent/ 即生效。');
+    } catch (error) {
+      msg(`保存失败：${(error as Error).message}`, 'err');
+    }
+  });
+
+  $<HTMLButtonElement>('#ac-reload').addEventListener('click', () => void load());
+  void load();
+</script>
