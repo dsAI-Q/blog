@@ -32,7 +32,9 @@ const { Content } = await render(entry);
       </div>
 
       <p class="agent-contact">
-        报名咨询：微信 <strong data-agent="wechat">qrock168</strong> · QQ <strong data-agent="qq">1416655191</strong>
+        报名咨询：<span data-contact-wrap="phone">手机 <strong data-agent="phone"></strong></span>
+        <span data-contact-wrap="wechat">微信 <strong data-agent="wechat">qrock168</strong></span>
+        <span data-contact-wrap="custom"><strong data-agent="custom">QQ：1416655191</strong></span>
       </p>
     </header>
 
@@ -110,6 +112,15 @@ const { Content } = await render(entry);
   .agent-contact strong {
     color: var(--ink-1);
   }
+
+  .agent-contact [data-contact-wrap][hidden] {
+    display: none;
+  }
+
+  .agent-contact [data-contact-wrap]:not([hidden]) ~ [data-contact-wrap]:not([hidden])::before {
+    content: ' · ';
+    color: var(--ink-2);
+  }
 </style>
 
 <script>
@@ -118,8 +129,9 @@ const { Content } = await render(entry);
     headline: string;
     basicPrice: string;
     lifePrice: string;
+    phone: string;
     wechat: string;
-    qq: string;
+    custom: string;
   };
 
   async function applyConfig() {
@@ -135,7 +147,13 @@ const { Content } = await render(entry);
     for (const el of document.querySelectorAll<HTMLElement>('[data-agent]')) {
       const key = el.dataset.agent as keyof AgentCfg;
       const val = cfg[key];
-      if (typeof val === 'string' && val) el.textContent = val;
+      if (typeof val === 'string') el.textContent = val;
+    }
+    // 空的联系方式隐藏，不留“手机”空标签
+    for (const wrap of document.querySelectorAll<HTMLElement>('[data-contact-wrap]')) {
+      const key = wrap.dataset.contactWrap as keyof AgentCfg;
+      const val = cfg[key];
+      wrap.hidden = !(typeof val === 'string' && val.trim());
     }
     if (cfg.brand && cfg.headline) document.title = `${cfg.headline} · ${cfg.brand}`;
 

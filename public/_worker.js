@@ -587,8 +587,9 @@ const AGENT_CONFIG_DEFAULTS = {
   headline: 'AI智能体、ComfyUI 一对一实战教学',
   basicPrice: '500',
   lifePrice: '2000',
+  phone: '',
   wechat: 'qrock168',
-  qq: '1416655191',
+  custom: 'QQ：1416655191',
 };
 
 function sanitizeAgentConfig(input, base) {
@@ -599,8 +600,14 @@ function sanitizeAgentConfig(input, base) {
   const price = (v) => text(v, 12).replace(/[^\d.]/g, '');
   if (input?.basicPrice !== undefined) { const p = price(input.basicPrice); if (p) out.basicPrice = p; }
   if (input?.lifePrice !== undefined) { const p = price(input.lifePrice); if (p) out.lifePrice = p; }
+  if (input?.phone !== undefined) out.phone = text(input.phone, 30);
   if (input?.wechat !== undefined) out.wechat = text(input.wechat, 60);
-  if (input?.qq !== undefined) out.qq = text(input.qq, 60);
+  if (input?.custom !== undefined) out.custom = text(input.custom, 120);
+  // 兼容旧数据：以前存的是 qq 字段
+  if (input?.custom === undefined && input?.qq !== undefined && !input?.phone && !out.custom) {
+    const qq = text(input.qq, 60);
+    if (qq) out.custom = `QQ：${qq}`;
+  }
   return out;
 }
 

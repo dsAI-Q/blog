@@ -25,9 +25,10 @@ import Base from '../../layouts/Base.astro';
           <label><span>终身晋级价格（元）</span><input id="ac-life" type="text" inputmode="decimal" autocomplete="off" /></label>
         </div>
         <div class="ac-row">
-          <label><span>联系微信</span><input id="ac-wechat" type="text" autocomplete="off" /></label>
-          <label><span>联系 QQ</span><input id="ac-qq" type="text" autocomplete="off" /></label>
+          <label><span>联系手机（选填）</span><input id="ac-phone" type="text" autocomplete="off" placeholder="例如：13800000000" /></label>
+          <label><span>微信号</span><input id="ac-wechat" type="text" autocomplete="off" placeholder="例如：qrock168" /></label>
         </div>
+        <label><span>自定义联系方式（选填，如：QQ 1416655191）</span><input id="ac-custom" type="text" autocomplete="off" /></label>
         <p id="ac-msg" class="ac-msg" hidden></p>
         <div class="ac-actions">
           <button type="submit" class="primary btn">保存</button>
@@ -96,8 +97,9 @@ import Base from '../../layouts/Base.astro';
     headline: string;
     basicPrice: string;
     lifePrice: string;
+    phone: string;
     wechat: string;
-    qq: string;
+    custom: string;
   };
 
   const $ = <T extends HTMLElement>(sel: string) => document.querySelector(sel) as T;
@@ -106,8 +108,9 @@ import Base from '../../layouts/Base.astro';
     headline: $<HTMLInputElement>('#ac-headline'),
     basicPrice: $<HTMLInputElement>('#ac-basic'),
     lifePrice: $<HTMLInputElement>('#ac-life'),
+    phone: $<HTMLInputElement>('#ac-phone'),
     wechat: $<HTMLInputElement>('#ac-wechat'),
-    qq: $<HTMLInputElement>('#ac-qq'),
+    custom: $<HTMLInputElement>('#ac-custom'),
   };
   const msgEl = $<HTMLElement>('#ac-msg');
 
@@ -147,8 +150,9 @@ import Base from '../../layouts/Base.astro';
       headline: fields.headline.value.trim(),
       basicPrice: fields.basicPrice.value.trim(),
       lifePrice: fields.lifePrice.value.trim(),
+      phone: fields.phone.value.trim(),
       wechat: fields.wechat.value.trim(),
-      qq: fields.qq.value.trim(),
+      custom: fields.custom.value.trim(),
     };
     msg('正在保存……');
     try {
