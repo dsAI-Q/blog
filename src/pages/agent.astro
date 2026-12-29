@@ -173,6 +173,31 @@ const { Content } = await render(entry);
       });
       if (next !== value) node.nodeValue = next;
     }
+
+    // 课程表最下面的「联系我报名」：用后台配置的联系方式替换原文里写死的 QQ / 微信
+    const headings = [...root.querySelectorAll('h1, h2, h3')];
+    const head = headings.find((el) => el.textContent?.includes('联系我报名'));
+    if (head) {
+      let el = head.nextElementSibling;
+      while (el && !/^H[123]$/.test(el.tagName)) {
+        const next = el.nextElementSibling;
+        el.remove();
+        el = next;
+      }
+      const esc = (s: string) =>
+        s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] ?? c));
+      const lines: string[] = [];
+      if (cfg.phone?.trim()) lines.push(`手机：${esc(cfg.phone.trim())}`);
+      if (cfg.wechat?.trim()) lines.push(`微信：${esc(cfg.wechat.trim())}`);
+      if (cfg.custom?.trim()) lines.push(esc(cfg.custom.trim()));
+      const block = document.createElement('div');
+      block.className = 'agent-bottom-contact';
+      block.innerHTML =
+        `<p><strong>${esc(cfg.brand || '')}</strong></p>` +
+        (lines.length ? `<ul>${lines.map((line) => `<li>${line}</li>`).join('')}</ul>` : '') +
+        `<p>选择${esc(cfg.brand || '')}，学 AI 不走弯路：一对一陪练，问题不过夜，长期售后不续费，图片 + 视频 + 本地大模型 + 智能体 + 定制开发 + 商业变现全精通，模型资源持续更新。</p>`;
+      head.after(block);
+    }
   }
 
   void applyConfig();
