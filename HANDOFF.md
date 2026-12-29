@@ -20,6 +20,9 @@
 - 流体参数：SIM 128 / DYE 1024 / curl 30 / splatForce 4200 / SPLAT_RADIUS 0.16 / DENSITY_DISSIPATION 0.8 / COLOR_UPDATE_SPEED 10 / TRANSPARENT
 - 空闲漂烟：关掉库自带 AUTO，在 src/pages/index.astro 里用虚拟指针在底部（y≈0.95）缓慢来回，约 10 次/秒，连续出烟；真实鼠标移动后暂停 1.8 秒
 - 开关：右下角「关闭背景动效」，状态存 localStorage（key `dsh.fluid`）
+- 一对一陪练课程表页 `/vip/schedule/`（内容 `src/content/pages/schedule.md`，原稿 `D:\ai-work\ComfyUI课程表_完善版_v2.0.md`）；`/vip/` 简介提到 AI 智能体 / 本地大模型部署 / 软件定制开发并链接课程表
+- 代理商推广页 `/agent/`（Base 新增 `bare` 参数：无导航无页脚、无收款码、无站内链接）；顶部品牌/标题/两个套餐价/微信 QQ + 完整课程表；价格和联系方式存 D1 `site_config` 表（key `agent_page`，接口 `GET /api/agent-config`、`GET|POST /edit/api/agent-config`），后台 `/edit/agent/` 修改，改完刷新即生效；正文里的「500 元 / 2000 元」也会跟着替换
+- 宽表格修复：所有 `.prose table` 由 Base 里的内联脚本包上 `.table-scroll cols-N`（可横向滚动）；`.vip-prose` 才保留「前两列 nowrap」；3 列表最后列最小宽 11rem
 
 ## 设计约定
 - 只有首页深色；文章页、提示词页、讨论区保持浅色
